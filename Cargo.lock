@@ -285,6 +285,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "closure-experiments"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "closure-kernel",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "closure-kernel"
 version = "0.1.0"
 dependencies = [

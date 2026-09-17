@@ -1,0 +1,231 @@
+{
+  "set": "hydrofoil",
+  "scenarios": [
+    {
+      "name": "stadtrat",
+      "objective": "Be able to speak in front of the Zürich Stadtrat or equivalent about operating a personal hydrofoil transport service on Zürich's waterways",
+      "order": 6,
+      "edge_count": 9,
+      "floor": 1.0,
+      "hardest_position": 21.0,
+      "easiest_position": 7.5,
+      "total_separation_cost": 66.0,
+      "mean_separation_cost": 11.0,
+      "positions": [
+        {
+          "name": "stadtrat_plenum",
+          "separation_cost": 21.0,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "amt_fuer_umweltschutz",
+          "separation_cost": 11.0,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "stadtpolizei_seepolizei",
+          "separation_cost": 9.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "tiefbauamt_wasserbau",
+          "separation_cost": 9.0,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "gemeinderat_verkehrskommission",
+          "separation_cost": 8.0,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "standeskanzlei_ratsschreiber",
+          "separation_cost": 7.5,
+          "determinate": true,
+          "minimiser_count": 1
+        }
+      ]
+    },
+    {
+      "name": "manufacturing",
+      "objective": "Be able to talk to all the necessary contacts for manufacturing carbon-fibre wings and masts for the hydrofoil board",
+      "order": 8,
+      "edge_count": 9,
+      "floor": 1.0,
+      "hardest_position": 18.5,
+      "easiest_position": 7.5,
+      "total_separation_cost": 82.0,
+      "mean_separation_cost": 10.25,
+      "positions": [
+        {
+          "name": "mould_and_layup_workshop",
+          "separation_cost": 18.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "carbon_prepreg_supplier",
+          "separation_cost": 10.0,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "cnc_mould_machining",
+          "separation_cost": 10.0,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "composite_structural_engineer",
+          "separation_cost": 9.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "finishing_and_qa",
+          "separation_cost": 9.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "established_foil_component_brand",
+          "separation_cost": 8.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "resin_system_supplier",
+          "separation_cost": 8.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "load_testing_lab",
+          "separation_cost": 7.5,
+          "determinate": true,
+          "minimiser_count": 1
+        }
+      ]
+    },
+    {
+      "name": "researchers",
+      "objective": "Be able to contact university researchers relevant to a personal hydrofoil transport service (hydrodynamics, composite structures, e-drive systems, freshwater ecology)",
+      "order": 8,
+      "edge_count": 7,
+      "floor": 1.0,
+      "hardest_position": 8.0,
+      "easiest_position": 5.0,
+      "total_separation_cost": 56.0,
+      "mean_separation_cost": 7.0,
+      "positions": [
+        {
+          "name": "eth_hydrodynamics_lab",
+          "separation_cost": 8.0,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "eth_industry_liaison",
+          "separation_cost": 8.0,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "uzh_limnology_group",
+          "separation_cost": 8.0,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "eth_autonomous_systems_lab",
+          "separation_cost": 7.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "eth_composite_structures_lab",
+          "separation_cost": 7.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "empa_carbon_composites_group",
+          "separation_cost": 6.0,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "eth_electric_drives_lab",
+          "separation_cost": 6.0,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "uzh_industry_liaison",
+          "separation_cost": 5.0,
+          "determinate": true,
+          "minimiser_count": 1
+        }
+      ]
+    },
+    {
+      "name": "citizens",
+      "objective": "Be able to contact a sufficient number of citizens specifically into freshwater board sports on the Zürichsee and Limmat",
+      "order": 7,
+      "edge_count": 7,
+      "floor": 1.0,
+      "hardest_position": 9.0,
+      "easiest_position": 4.0,
+      "total_separation_cost": 41.5,
+      "mean_separation_cost": 5.928571428571429,
+      "positions": [
+        {
+          "name": "unaffiliated_open_water_riders",
+          "separation_cost": 9.0,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "zurichsee_watersport_association",
+          "separation_cost": 7.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "foil_school_customers",
+          "separation_cost": 5.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "wakefoil_boat_owners",
+          "separation_cost": 5.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "kitefoil_club_members",
+          "separation_cost": 5.0,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "wingfoil_club_members",
+          "separation_cost": 5.0,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "sup_foil_rental_customers",
+          "separation_cost": 4.0,
+          "determinate": true,
+          "minimiser_count": 1
+        }
+      ]
+    }
+  ]
+}

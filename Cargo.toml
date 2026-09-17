@@ -5,6 +5,7 @@ members = [
     "crates/closure-runtime",
     "crates/closure-cli",
     "crates/closure-server",
+    "crates/closure-experiments",
 ]
 
 [workspace.package]

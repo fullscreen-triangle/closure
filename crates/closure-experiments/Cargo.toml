@@ -1,0 +1,23 @@
+[package]
+name = "closure-experiments"
+description = "Experimental module: quantifying finite weighted contact graphs for concrete access-cost scenarios"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "closure-experiments"
+path = "src/main.rs"
+
+[dependencies]
+closure-kernel = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+clap = { workspace = true }
+
+[lints]
+workspace = true
