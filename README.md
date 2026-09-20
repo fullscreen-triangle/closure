@@ -75,9 +75,48 @@ you are in the city.
 
 ### Running the whole thing locally
 
+The instrument is two processes: the API, which holds the session, and the
+web surface, which talks to it. The web surface alone does nothing — Vite
+proxies `/v1` to the API, so without the API every request fails.
+
+On macOS and Linux:
+
 ```bash
 make setup      # fetch Rust and Node dependencies
 make dev        # API on :8080, web on :5173
+```
+
+On Windows, `make` is usually absent and the `dev` target needs a POSIX
+shell, so use the script instead:
+
+```powershell
+./scripts/dev.ps1          # same two processes, Ctrl+C stops both
+```
+
+Or run them yourself in two terminals, which is all either path does:
+
+```bash
+cargo run -p closure-server          # binds 127.0.0.1:8080
+cd web && npm run dev                # serves localhost:5173
+```
+
+Then mint a token in a third terminal. You do not need to install the CLI
+to do this, and `login` contacts nothing — it writes a local credential so
+the flow can be exercised offline:
+
+```bash
+cargo run -p closure-cli -- login
+cargo run -p closure-cli -- session new --city Kigali --no-open
+```
+
+Paste the printed token into <http://localhost:5173>.
+
+The URL the CLI prints points at `play.closure.city`, not at your machine.
+Running locally, ignore it and use the token. To make the CLI print a local
+link instead, set `web` in its config file (`closure where` prints the path):
+
+```toml
+web = "http://localhost:5173"
 ```
 
 Or with containers:

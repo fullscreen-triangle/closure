@@ -10,9 +10,28 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-The dev server proxies `/v1` to `http://localhost:8080`, so run the API
-alongside it (`make dev-server`, or `make dev` for both). Override the target
-with `CLOSURE_API`.
+The dev server proxies `/v1` to `http://localhost:8080`, so the API must be
+running alongside it or every request fails. `npm run dev` on its own gets
+you a page that cannot join anything.
+
+```bash
+cargo run -p closure-server        # from the repository root
+```
+
+`make dev-server` and `make dev` do the same thing where `make` exists;
+on Windows use `./scripts/dev.ps1`, which runs both. Override the proxy
+target with `CLOSURE_API`.
+
+A token comes from the CLI, which needs no installation and no account:
+
+```bash
+cargo run -p closure-cli -- login
+cargo run -p closure-cli -- session new --city Kigali --no-open
+```
+
+`login` talks to no host; it writes a local credential so the flow works
+offline. Paste the printed token into the page — the link the CLI prints
+points at the deployed site, not at your dev server.
 
 ## Scripts
 

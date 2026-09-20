@@ -29,6 +29,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   reached, in any of them.
 - `web/`: the city is named by the player in a text field on the join form,
   and travels with the token in the URL so a reload reopens the same square.
+- `scripts/dev.ps1`: runs the API and the web surface together on Windows,
+  where `make` is usually absent and the `dev` target needs a POSIX shell
+  (`SHELL := /bin/bash`, `trap 'kill 0' EXIT`). It waits for `/health` to
+  answer before starting Vite, so a failed API is reported rather than
+  appearing as a web surface whose every request fails.
 - The manuscript, its eight panels, and a 24-experiment validation suite.
 
 ### Changed
