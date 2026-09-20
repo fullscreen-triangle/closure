@@ -1,0 +1,189 @@
+{
+  "set": "hydrofoil-personas",
+  "personas": [
+    {
+      "name": "stadtrat_worthy",
+      "role": "The person who can get a hearing in front of the Zürich Stadtrat or equivalent for this venture",
+      "trait_count": 5,
+      "bond_count": 7,
+      "chi": 2.5,
+      "floor": 1.0,
+      "weakest_trait": {
+        "name": "credible_written_proposal",
+        "separation_cost": 2.5,
+        "determinate": true,
+        "minimiser_count": 1
+      },
+      "traits": [
+        {
+          "name": "credible_written_proposal",
+          "separation_cost": 2.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "public_legitimacy",
+          "separation_cost": 6.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "gemeinderat_sponsor",
+          "separation_cost": 8.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "regulator_track_record",
+          "separation_cost": 8.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "agenda_placement",
+          "separation_cost": 13.0,
+          "determinate": true,
+          "minimiser_count": 1
+        }
+      ]
+    },
+    {
+      "name": "manufacturing_worthy",
+      "role": "The person who can secure carbon-fibre wing/mast production capacity at a specialist composite workshop",
+      "trait_count": 5,
+      "bond_count": 7,
+      "chi": 4.0,
+      "floor": 1.0,
+      "weakest_trait": {
+        "name": "financing_credibility",
+        "separation_cost": 4.0,
+        "determinate": true,
+        "minimiser_count": 1
+      },
+      "traits": [
+        {
+          "name": "financing_credibility",
+          "separation_cost": 4.0,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "warm_referral",
+          "separation_cost": 4.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "validated_design",
+          "separation_cost": 6.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "viable_order_size",
+          "separation_cost": 7.0,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "capacity_offer",
+          "separation_cost": 15.0,
+          "determinate": true,
+          "minimiser_count": 1
+        }
+      ]
+    },
+    {
+      "name": "researcher_worthy",
+      "role": "The person a university researcher will actually respond to and meet with, not merely receive an email from",
+      "trait_count": 5,
+      "bond_count": 7,
+      "chi": 3.5,
+      "floor": 1.0,
+      "weakest_trait": {
+        "name": "domain_fluency",
+        "separation_cost": 3.5,
+        "determinate": true,
+        "minimiser_count": 1
+      },
+      "traits": [
+        {
+          "name": "domain_fluency",
+          "separation_cost": 3.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "warm_academic_route",
+          "separation_cost": 6.0,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "reciprocal_value_offered",
+          "separation_cost": 6.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "relevance_legible_framing",
+          "separation_cost": 6.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "researcher_responds",
+          "separation_cost": 13.5,
+          "determinate": true,
+          "minimiser_count": 1
+        }
+      ]
+    },
+    {
+      "name": "citizen_worthy",
+      "role": "The person accepted as a peer, not an outsider, within the Zürichsee freshwater board-sports scene",
+      "trait_count": 5,
+      "bond_count": 7,
+      "chi": 2.5,
+      "floor": 1.0,
+      "weakest_trait": {
+        "name": "equipment_access",
+        "separation_cost": 2.5,
+        "determinate": true,
+        "minimiser_count": 1
+      },
+      "traits": [
+        {
+          "name": "equipment_access",
+          "separation_cost": 2.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "vouching_member",
+          "separation_cost": 4.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "demonstrated_competence",
+          "separation_cost": 5.5,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "repeated_onwater_presence",
+          "separation_cost": 7.0,
+          "determinate": true,
+          "minimiser_count": 1
+        },
+        {
+          "name": "scene_acceptance",
+          "separation_cost": 9.5,
+          "determinate": true,
+          "minimiser_count": 1
+        }
+      ]
+    }
+  ]
+}
