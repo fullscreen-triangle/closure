@@ -1,7 +1,8 @@
 # closure — web surface
 
-The interaction surface. A player arrives with a token minted by the CLI,
-pastes it, and is joined to a running city.
+The interaction surface. A player arrives with a token, names a city, and is
+joined to a running society. The page opens the session itself — a token is a
+name the player chooses, not a credential the host issues.
 
 ## Develop
 
@@ -22,7 +23,14 @@ cargo run -p closure-server        # from the repository root
 on Windows use `./scripts/dev.ps1`, which runs both. Override the proxy
 target with `CLOSURE_API`.
 
-A token comes from the CLI, which needs no installation and no account:
+No token is needed to develop against this. The join form calls
+`POST /v1/session`, so writing a `CLOSURE-XXXX-XXXX-XXXX` string over the
+token alphabet (`23456789ABCDEFGHJKLMNPQRSTUVWXYZ` — no `0`, `O`, `1`, `I`;
+see `closure-kernel/src/token.rs`) plus any city name opens a square. An
+out-of-alphabet character is a `400`, not a silent failure. The pair is the seed: the same pair reopens the same
+society, a different city name opens another one.
+
+The CLI mints one if you prefer, needing no installation and no account:
 
 ```bash
 cargo run -p closure-cli -- login
@@ -30,8 +38,8 @@ cargo run -p closure-cli -- session new --city Kigali --no-open
 ```
 
 `login` talks to no host; it writes a local credential so the flow works
-offline. Paste the printed token into the page — the link the CLI prints
-points at the deployed site, not at your dev server.
+offline. Carry the token and type the *same* city you passed — the link the
+CLI prints points at the deployed site, not at your dev server.
 
 ## Scripts
 

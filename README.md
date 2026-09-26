@@ -100,24 +100,38 @@ cargo run -p closure-server          # binds 127.0.0.1:8080
 cd web && npm run dev                # serves localhost:5173
 ```
 
-Then mint a token in a third terminal. You do not need to install the CLI
-to do this, and `login` contacts nothing — it writes a local credential so
-the flow can be exercised offline:
+Then open <http://localhost:5173> and enter.
+
+**You do not need the CLI to play.** The page opens the session itself, so a
+token is not something you are issued — it is a name you choose, like the
+city. Write one in the shape `CLOSURE-XXXX-XXXX-XXXX` using letters and digits
+from `23456789ABCDEFGHJKLMNPQRSTUVWXYZ` — no `0`, `O`, `1` or `I`, which are
+the characters people mistype — and any city name. That pair draws a square.
+Write the same pair again to walk back into the same one; a different city name
+is a different society. `CLOSURE-KGAL-2468-SQRE` works.
+
+The CLI mints a token if you would rather it did. It is a convenience, not a
+gate — `login` contacts nothing and writes a local credential, so the flow can
+be exercised offline:
 
 ```bash
 cargo run -p closure-cli -- login
 cargo run -p closure-cli -- session new --city Kigali --no-open
 ```
 
-Paste the printed token into <http://localhost:5173>.
-
-The URL the CLI prints points at `play.closure.city`, not at your machine.
-Running locally, ignore it and use the token. To make the CLI print a local
-link instead, set `web` in its config file (`closure where` prints the path):
+Two things to know if you use it. The URL it prints points at
+`play.closure.city`, not at your machine — locally, ignore the link and carry
+the token. And the city must match: pass `--city Kigali` and type `Kigali` in
+the page, or you will open a different city with the right token. To make the
+CLI print a local link instead, set `web` in its config file (`closure where`
+prints the path):
 
 ```toml
 web = "http://localhost:5173"
 ```
+
+Sessions live in memory. Restarting the API discards them, so a token from a
+previous run opens a new square rather than resuming the old one.
 
 Or with containers:
 

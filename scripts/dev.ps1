@@ -74,18 +74,18 @@ try {
   }
 
   Write-Host ''
-  Write-Host "  api  -> http://127.0.0.1:$ApiPort" -ForegroundColor Green
-  Write-Host "  web  -> http://localhost:$WebPort" -ForegroundColor Green
+  Write-Host "  open this -> http://localhost:$WebPort" -ForegroundColor Green
+  Write-Host "  api        -> http://127.0.0.1:$ApiPort" -ForegroundColor DarkGray
   Write-Host ''
-  Write-Host '  mint a token in another terminal:' -ForegroundColor DarkGray
-  Write-Host '    cargo run -p closure-cli -- login' -ForegroundColor DarkGray
-  Write-Host '    cargo run -p closure-cli -- session new --city Kigali --no-open' -ForegroundColor DarkGray
-  Write-Host ''
-  Write-Host '  then paste the token into the web surface.' -ForegroundColor DarkGray
+  Write-Host '  You do not need the CLI. The page opens the session itself:' -ForegroundColor DarkGray
+  Write-Host '  write any token you like and any city name, then enter.' -ForegroundColor DarkGray
   Write-Host ''
 
+  # --strictPort so a stale socket fails loudly here instead of moving Vite to
+  # 5174. A silent move sends the player to a port these lines do not name,
+  # which is indistinguishable from the app being broken.
   Push-Location (Join-Path $root 'web')
-  try { npm run dev -- --port $WebPort } finally { Pop-Location }
+  try { npm run dev -- --port $WebPort --strictPort } finally { Pop-Location }
 }
 finally {
   if ($api) {
