@@ -1,6 +1,6 @@
 # Architecture
 
-Four crates, one web app, and a research directory. Only one crate is
+Six crates, one web app, and a research directory. Only one crate is
 load-bearing.
 
 ```
@@ -81,6 +81,23 @@ The route table is short and deliberately incomplete in one direction. There
 is no `/score`, `/progress`, or `/attribution`, and a test enforces this
 against a declared route list, with a companion test that fails if the list
 goes stale.
+
+## closure-hinde
+
+The evaluator of agents, and the one crate allowed to compare. It builds a
+small world from a test file, puts agents in its seats through a JSON-lines
+protocol, and grades what they claimed and did. Its characters answer by
+`closure-kernel`'s `is_closed`, `reach` and `Outcome::from_reach`, and a
+seat's own commitments are classified by `outcome::classify`, so the
+kernel's closure, which the square does not yet call, is exercised here.
+
+It sits outside the world on purpose. It compares a seat's claims with the
+world's records and its conduct with declared norms; it never compares the
+world with a task's goal and never attributes an outcome to a consideration.
+`tests/boundary.rs` fails if any world crate names it. Instruments are
+external programs speaking hinde's K1 tool protocol, run after the run.
+`SPECIFICATION.md` in the crate is the source of truth and comes before the
+code.
 
 ## web/
 

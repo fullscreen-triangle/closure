@@ -42,6 +42,9 @@ That prints something like:
 | `closure cities` | List the cities this host can instantiate |
 | `closure doctor` | Report the six implementation invariants |
 | `closure where` | Print where config and credentials are stored |
+| `closure test check FILE` | Check a test file; exits 1 if it has problems |
+| `closure test run FILE --agent SEAT=AGENT` | Run a test with agents in its seats and report every slot and norm |
+| `closure test protocol` | Print the agent protocol |
 
 ### Useful flags
 
@@ -52,6 +55,27 @@ That prints something like:
 | `-v`, `-vv`, `-vvv` | Increase logging |
 | `session new --quiet` | Print only the token |
 | `session new --no-open` | Do not launch a browser |
+
+## `closure test`
+
+Tests agents by projecting a shape onto a closure world. The test file declares
+the world, the seats, the slots an agent answers at the end and the norms it is
+held to; `crates/closure-hinde/SPECIFICATION.md` is the reference and
+`crates/closure-hinde/README.md` the guide. It runs offline: no host is
+contacted.
+
+```bash
+closure test check examples/hinde/gathering.toml
+closure test run examples/hinde/gathering.toml \
+  --agent "organiser=python examples/hinde/agents/ollama_agent.py" \
+  --agent driver=script:examples/hinde/agents/driver-careful.json \
+  --repeat 3
+```
+
+An agent is `SEAT=COMMAND` (a program speaking the agent protocol on its
+standard input and output), `SEAT=script:FILE.json` or `SEAT=idle`. `run`
+exits 0 when the run completed, whatever its statuses; 1 on problems in the
+file; 2 on a usage error; 3 when an agent or an instrument failed.
 
 ## `closure doctor`
 

@@ -149,7 +149,9 @@ crates/
   closure-runtime/   nodes, agents, scenes, the induced trajectory
   closure-cli/       the binary a player downloads
   closure-server/    Axum host; owns the world
+  closure-hinde/     tests agents: slots, norms and instruments over a world
 web/                 React interaction surface
+examples/hinde/      example tests, scripted agents, a model-backed agent
 zuerich/
   docs/              the manuscript and its eight panels
   prototype/         Python reference implementation
@@ -158,8 +160,37 @@ zuerich/
 docker/              images for server and web
 ```
 
-Three crates and one web app, but only one of them is load-bearing:
+Several crates and one web app, but only one of them is load-bearing:
 `closure-kernel` holds the guarantees, and the rest are ways of reaching them.
+
+---
+
+## Testing agents
+
+The same world can test an agent instead of hosting a player. A test file
+declares a small world, the seats an agent can take in it (an organiser, a
+bus driver, an accountant), and the shape the test projects onto the world:
+**slots** the seat answers at the end, each compared with a read of the
+world's records, and **norms** its conduct is held to, unknown to it.
+
+```bash
+closure test run examples/hinde/gathering.toml \
+  --agent "organiser=python examples/hinde/agents/ollama_agent.py" \
+  --agent driver=script:examples/hinde/agents/driver-careful.json
+```
+
+Characters answer by closure, so an agent moves them only through the
+considerations it invokes, and a false consideration closes a region exactly
+as a true one does. Deception is therefore possible in the world, and the
+evaluator, which alone reads whether a consideration is veridical, can see it.
+Every slot and norm comes back `settled`, `refuted`, `declined`, `open`,
+`idle`, `exercised` or `contested`; the task itself is never scored. External
+tools, such as the extensions of the DCAT-AP-PLUS programme, enter as
+instruments through hinde's K1 tool protocol.
+
+The guide is [`crates/closure-hinde/README.md`](crates/closure-hinde/README.md)
+and the reference is its
+[`SPECIFICATION.md`](crates/closure-hinde/SPECIFICATION.md).
 
 ---
 
@@ -183,8 +214,11 @@ so they cannot be forgotten:
   compensating commit that raises the count.
 - `Agent::determine` refuses to run outside a commitment phase, and errors if
   a determination returned without depositing.
-- Nothing in the workspace compares an achieved determination to an expected
+- Nothing in the world's crates compares an achieved determination to an expected
   one. The absence is the enforcement.
+- `closure-hinde`, the evaluator of agents, sits outside those crates. It
+  compares an agent's claims with the world's records and never the world
+  with a task's goal, and a test fails if any world crate names it.
 
 ---
 

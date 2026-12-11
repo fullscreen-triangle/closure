@@ -8,6 +8,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `closure-hinde`: test agents by projecting a shape onto a closure world.
+  A test file declares the world, the seats an agent takes in it, the slots
+  it answers at the end (compared with reads of the world's records) and the
+  norms its conduct is held to (`honest`, `respect_refusal`,
+  `closed_commitment`, `route`). Characters answer by the kernel's closure.
+  Statuses are hinde's; repeats that differ are `contested`. Instruments speak
+  hinde's K1 tool protocol. Specification first, with stable problem codes
+  `HT-<letter><number>`.
+- `closure-cli`: `test check`, `test run` and `test protocol`.
+- `examples/hinde`: the gathering and accountant tests, scripted agents, a
+  K1 ledger instrument, and an agent backed by a local Ollama model.
 - `closure-kernel`: contact graphs and the floor theorem, considerations and
   closure, identity as the pair `(chi, m)`, outcomes with declination as a
   first-class value, and session tokens over an unambiguous alphabet.
