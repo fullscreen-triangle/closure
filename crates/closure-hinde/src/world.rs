@@ -467,13 +467,14 @@ impl<'s> World<'s> {
 
     /// Record what a seat sent in a tick, apply it if it is an act, and return its effect.
     pub fn act(&mut self, tick: u64, seat: &str, sent: Value) -> Effect {
-        let act: Option<Act> = serde_json::from_value(sent.clone()).ok();
-        let effect = match &act {
-            None => Effect::Refused {
-                reason: String::from("not an act"),
+        let parsed: Result<Act, _> = serde_json::from_value(sent.clone());
+        let effect = match &parsed {
+            Err(e) => Effect::Refused {
+                reason: format!("not an act: {e}"),
             },
-            Some(a) => self.apply(tick, seat, a),
+            Ok(a) => self.apply(tick, seat, a),
         };
+        let act = parsed.ok();
         if let Some(r) = self.records.get_mut(seat) {
             r.commit();
         }

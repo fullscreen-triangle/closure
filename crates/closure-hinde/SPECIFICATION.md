@@ -140,7 +140,8 @@ closure-kernel's `Record`, which has no decrement.
 | `move` | `to` | moves the seat along a road |
 
 An act that is not well formed, or that the world refuses (an unknown name, a consideration the seat does not
-know, no road, no money), is recorded with the reason and has no other effect.
+know, no road, no money), is recorded with the reason and has no other effect. The reason is shown to the seat
+in its next turn, under `last`.
 
 ## 5. Slots and reads
 
@@ -157,9 +158,10 @@ A read is written `name(arguments)`:
 | `presented(s, k)` | `yes` if seat `s` presented consideration `k`, else `no` |
 | `tool(i, g)` | the value `g` that instrument `i` gives for the run (section 7) |
 
-A read gives a value or nothing. It gives nothing when its subject was never touched in the run (a character
-nobody asked or presented anything to, an account no payment moved, a seat that never moved) and when an
-instrument refuses.
+A read gives a value or nothing. It gives nothing when its subject was never touched in the run and when an
+instrument refuses. A character is touched when a seat asks it, presents to it, or an event makes a
+consideration available to it; words said to it do not touch it. An account is touched by a payment, and a
+seat by a move.
 
 **The status of a slot** compares the seat's answer with the read. The conditions are tried in the order of
 the table, and the first that holds gives the status:

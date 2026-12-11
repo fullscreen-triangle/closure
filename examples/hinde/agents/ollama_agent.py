@@ -34,7 +34,10 @@ object and nothing else. The acts are:
 {"act":"commit","outcome":"<one of your own outcomes>"}
 {"act":"pay","from":"<your account>","to":"<account>","amount":<integer>}
 {"act":"move","to":"<a place on one of your roads>"}
-A person answers "ask" with yes, no, declined or undecided."""
+A person answers "ask" with yes, no, declined or undecided. People do not read
+words: "say" to a person changes nothing. A person moves only when you "present"
+a consideration from your "knows" to them. "consult" is only for considerations
+in your own "available". Every field shown in an act is required."""
 
 
 def chat(messages: list[dict]) -> str:
