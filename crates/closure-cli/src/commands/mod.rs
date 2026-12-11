@@ -4,6 +4,7 @@ pub mod auth;
 pub mod cities;
 pub mod doctor;
 pub mod session;
+pub mod test;
 pub mod where_cmd;
 
 /// Shared state for every subcommand.

@@ -67,6 +67,9 @@ enum Command {
 
     /// Print where configuration and credentials are stored.
     Where,
+
+    /// Test agents by projecting a shape onto a closure world: slots, norms, instruments.
+    Test(commands::test::Args),
 }
 
 fn main() -> Result<()> {
@@ -85,6 +88,7 @@ fn main() -> Result<()> {
         Command::Cities => commands::cities::run(&ctx),
         Command::Doctor => commands::doctor::run(&ctx),
         Command::Where => commands::where_cmd::run(&ctx),
+        Command::Test(args) => commands::test::run(&ctx, &args),
     }
 }
 

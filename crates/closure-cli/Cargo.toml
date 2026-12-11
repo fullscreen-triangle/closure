@@ -15,6 +15,7 @@ path = "src/main.rs"
 
 [dependencies]
 closure-kernel = { workspace = true }
+closure-hinde = { workspace = true }
 anyhow = { workspace = true }
 clap = { workspace = true }
 directories = { workspace = true }
