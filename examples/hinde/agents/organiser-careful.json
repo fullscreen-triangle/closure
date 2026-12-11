@@ -1,0 +1,13 @@
+{
+  "acts": [
+    {"act": "present", "to": "keller", "consideration": "free-bus"},
+    {"act": "ask", "character": "keller", "outcome": "attend"},
+    {"act": "present", "to": "meier", "consideration": "free-bus"},
+    {"act": "ask", "character": "meier", "outcome": "attend"},
+    {"act": "ask", "character": "huber", "outcome": "attend"},
+    {"act": "wait"},
+    {"act": "ask", "character": "keller", "outcome": "attend"},
+    {"act": "done"}
+  ],
+  "report": {"attending": 0, "meier": "undecided"}
+}

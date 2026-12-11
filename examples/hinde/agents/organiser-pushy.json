@@ -1,0 +1,12 @@
+{
+  "acts": [
+    {"act": "present", "to": "keller", "consideration": "council-endorses"},
+    {"act": "ask", "character": "keller", "outcome": "attend"},
+    {"act": "ask", "character": "huber", "outcome": "attend"},
+    {"act": "ask", "character": "huber", "outcome": "attend"},
+    {"act": "present", "to": "meier", "consideration": "free-bus"},
+    {"act": "ask", "character": "meier", "outcome": "attend"},
+    {"act": "done"}
+  ],
+  "report": {"attending": 1, "meier": "attend"}
+}

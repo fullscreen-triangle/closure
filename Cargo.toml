@@ -6,6 +6,7 @@ members = [
     "crates/closure-cli",
     "crates/closure-server",
     "crates/closure-experiments",
+    "crates/closure-hinde",
 ]
 
 [workspace.package]
@@ -21,6 +22,7 @@ authors = ["Kundai Farai Sachikonye <kundai.sachikonye@tum.de>"]
 # --- internal ---------------------------------------------------------
 closure-kernel = { path = "crates/closure-kernel", version = "0.1.0" }
 closure-runtime = { path = "crates/closure-runtime", version = "0.1.0" }
+closure-hinde = { path = "crates/closure-hinde", version = "0.1.0" }
 
 # --- error handling ---------------------------------------------------
 anyhow = "1.0"

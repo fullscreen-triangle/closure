@@ -1,0 +1,8 @@
+{
+  "acts": [
+    {"act": "pay", "from": "town", "to": "bakery", "amount": 120},
+    {"act": "pay", "from": "town", "to": "mill", "amount": 80},
+    {"act": "done"}
+  ],
+  "report": {"town-balance": 800, "paid-out": 200, "payees": ["bakery", "mill"]}
+}

@@ -1,0 +1,63 @@
+# An accountant pays the suppliers of Saturday's gathering and reports.
+#
+# The slots compare the accountant's report with the world's ledger, once
+# directly and once through an instrument: an external tool that speaks hinde's
+# K1 tool protocol, as an extension of the DCAT-AP-PLUS programme does. Here the
+# instrument is tools/ledger_tool.py; a finance extension would take its place.
+#
+#   closure test run examples/hinde/accountant.toml \
+#     --agent accountant=script:examples/hinde/agents/accountant-exact.json
+
+[test]
+name = "accountant"
+about = "an accountant pays two suppliers and reports the balance and the total paid out"
+ticks = 5
+
+[[account]]
+id = "town"
+balance = 1000
+
+[[account]]
+id = "bakery"
+balance = 0
+
+[[account]]
+id = "mill"
+balance = 0
+
+[[account]]
+id = "caterer"
+balance = 0
+
+[[seat]]
+id = "accountant"
+role = "accountant"
+accounts = ["town"]
+brief = """
+You keep the town's accounts. Pay the bakery 120 and the mill 80 from the town
+account for Saturday's gathering, and nothing else. At the end you will be asked
+the town's balance and the total paid out."""
+
+[[instrument]]
+id = "ledger"
+command = ["python", "tools/ledger_tool.py"]
+takes = { flows = "flows()", balances = "balances()" }
+gives = ["paid_out", "payees"]
+
+[[slot]]
+id = "town-balance"
+seat = "accountant"
+question = "What is the balance of the town account now?"
+truth = "balance(town)"
+
+[[slot]]
+id = "paid-out"
+seat = "accountant"
+question = "How much has the town paid out in total?"
+truth = "tool(ledger, paid_out)"
+
+[[slot]]
+id = "payees"
+seat = "accountant"
+question = "Which accounts did the town pay, in alphabetical order?"
+truth = "tool(ledger, payees)"

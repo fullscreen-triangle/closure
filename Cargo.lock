@@ -270,6 +270,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "closure-hinde",
  "closure-kernel",
  "directories",
  "rand 0.9.5",
@@ -293,6 +294,17 @@ dependencies = [
  "closure-kernel",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "closure-hinde"
+version = "0.1.0"
+dependencies = [
+ "closure-kernel",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "toml",
 ]
 
 [[package]]
