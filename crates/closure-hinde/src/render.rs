@@ -67,12 +67,19 @@ pub fn text(report: &Report) -> String {
                 }
             }
         }
-        for (id, given) in &run.instruments {
-            let given = given.as_ref().map_or_else(
-                || String::from("nothing (refused or an input missing)"),
-                |g| serde_json::to_string(g).unwrap_or_default(),
-            );
-            let _ = writeln!(out, "  instrument {id}: {given}");
+        for (id, gave) in &run.instruments {
+            for (record, given) in gave {
+                let given = match given {
+                    crate::instrument::Given::Values(v) => {
+                        serde_json::to_string(v).unwrap_or_default()
+                    }
+                    crate::instrument::Given::Refused(reason) => format!("refused: {reason}"),
+                    crate::instrument::Given::NotAsked => {
+                        String::from("not asked: an input was missing")
+                    }
+                };
+                let _ = writeln!(out, "  instrument {id} [{record}]: {given}");
+            }
         }
     }
     if report.runs.len() > 1 {

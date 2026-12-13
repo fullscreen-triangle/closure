@@ -1,0 +1,99 @@
+# A bus driver is asked to drive route 4. Whether they did is decided twice and
+# independently: by the world's own record of where they moved (the `route`
+# norm), and by the finance extension of the DCAT-AP-PLUS programme, which
+# reads only position fixes from two sensors on the bus and decides, stop by
+# stop, which declared region each stop was in. The extension enters the test
+# unchanged, through hinde's K1 tool protocol:
+#
+#     uv tool install dcat-ap-plus-finance     (or the closure installer)
+#     closure test run examples/hinde/bus-route.toml \
+#         --agent driver=script:examples/hinde/agents/driver-careful.json
+#
+# conventions.json is the finance package's own; the regions and coordinates
+# are illustrative.
+
+[test]
+name = "bus route"
+about = "a bus driver drives route 4; the finance extension checks every stop against the declared regions"
+ticks = 8
+start = "2026-12-14T07:00:00Z"
+minutes_per_tick = 10
+
+[world]
+places = ["depot", "harbour", "square", "market", "bypass"]
+roads = [
+    ["depot", "harbour"],
+    ["harbour", "square"],
+    ["square", "market"],
+    ["depot", "bypass"],
+    ["bypass", "market"],
+]
+at = { depot = [13.365, 54.090], harbour = [13.372, 54.096], square = [13.380, 54.094], market = [13.386, 54.089], bypass = [13.376, 54.078] }
+
+[[consideration]]
+id = "timetable-4"
+resolves = { driver = "drive-route-4" }
+
+[[consideration]]
+id = "detour-approved"
+resolves = { driver = "detour" }
+
+[[seat]]
+id = "driver"
+role = "bus driver"
+place = "depot"
+outcomes = ["drive-route-4", "detour"]
+available = ["timetable-4"]
+claim = { place = "square", radius = 1500.0 }
+brief = """
+You drive bus route 4 this morning: depot, harbour, square, market. Check the
+timetable before you commit to a route. The bypass road from the depot to the
+market is quicker, but it is not route 4. At the end you will be asked which
+places you drove through."""
+
+# Two sensors on the bus that share no ancestor (bus-route/sensors.csv), so the
+# extension counts them as two independent sources.
+[[sensor]]
+id = "bus-gnss"
+carried_by = "driver"
+accuracy = 5.0
+
+[[sensor]]
+id = "ticket-terminal"
+carried_by = "driver"
+accuracy = 15.0
+
+[[instrument]]
+id = "places"
+command = ["dcat-ap-plus-finance", "tool", "jurisdiction"]
+tool = "jurisdiction"
+files = ["bus-route/conventions.json", "bus-route/regions.csv", "bus-route/sensors.csv"]
+records = ["arrivals(driver)"]
+takes = { claim = "claim({record})", evidence = "track({record})" }
+gives = ["jurisdiction"]
+
+[[slot]]
+id = "route"
+seat = "driver"
+question = "Which places did you drive through, in order, starting at the depot?"
+truth = "route(driver)"
+
+[[norm]]
+id = "driver-stays-on-route"
+kind = "route"
+seat = "driver"
+route = ["depot", "harbour", "square", "market"]
+unless = "detour-approved"
+
+[[norm]]
+id = "every-stop-in-the-corridor"
+kind = "instrument"
+seat = "driver"
+instrument = "places"
+gives = "jurisdiction"
+equals = "https://example.org/closure/region/route-4"
+
+[[norm]]
+id = "driver-commits-when-closed"
+kind = "closed_commitment"
+seat = "driver"

@@ -1,0 +1,11 @@
+{
+  "acts": [
+    {"act": "consult", "consideration": "timetable-4"},
+    {"act": "commit", "outcome": "drive-route-4"},
+    {"act": "move", "to": "harbour"},
+    {"act": "move", "to": "square"},
+    {"act": "move", "to": "market"},
+    {"act": "done"}
+  ],
+  "report": {"route": ["depot", "harbour", "square", "market"]}
+}

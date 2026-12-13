@@ -1,0 +1,56 @@
+[
+  {
+    "name": "places.accuracy-multiple",
+    "value": 3.0,
+    "unit": "unit:UNITLESS",
+    "rationale": "A fix excludes a region only when the region lies farther than this many times its stated accuracy; at 3 a working receiver errs past it with probability exp(-4.5), about 1 %."
+  },
+  {
+    "name": "places.time-slack",
+    "value": 60.0,
+    "unit": "unit:SEC",
+    "rationale": "Clocks of phones, terminals and cameras differ by up to about a minute; a row this far outside the claimed window still bears on it."
+  },
+  {
+    "name": "places.bearing-tolerance",
+    "value": 1.0,
+    "unit": "unit:DEG",
+    "rationale": "A bearing read from a photograph against a mapped edge is good to about one degree on each side."
+  },
+  {
+    "name": "places.min-elevation",
+    "value": 2.0,
+    "unit": "unit:DEG",
+    "rationale": "Below two degrees the Sun casts shadows too long and faint to read a bearing."
+  },
+  {
+    "name": "places.step",
+    "value": 60.0,
+    "unit": "unit:SEC",
+    "rationale": "The Sun's azimuth moves less than half a degree a minute at these latitudes, so a minute between instants, with the sweep between them, misses no band."
+  },
+  {
+    "name": "places.alpha",
+    "value": 0.01,
+    "unit": "unit:UNITLESS",
+    "rationale": "One wrong region in a hundred decisions is the error budget of a levy that is reviewed by hand when disputed."
+  },
+  {
+    "name": "places.fault",
+    "value": 0.01,
+    "unit": "unit:UNITLESS",
+    "rationale": "A bound on the probability that a sensor reports a place it was not at, from spoofing, a wrong clock or a mis-set terminal address."
+  },
+  {
+    "name": "places.shadow-misread",
+    "value": 0.01,
+    "unit": "unit:UNITLESS",
+    "rationale": "A bound on the probability that a working camera's band misses the true shadow, from a misread edge or a wrong orientation."
+  },
+  {
+    "name": "places.max-sources",
+    "value": 4,
+    "unit": "unit:NUM",
+    "rationale": "The margin is set for this many sources, so it does not rise as sources are added and a ruled-out region stays ruled out."
+  }
+]

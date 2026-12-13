@@ -5,6 +5,8 @@
 //! Every act is recorded, refused or not, in a log that only grows.
 
 use crate::act::Act;
+use crate::clock::Clock;
+use crate::instrument::Gave;
 use crate::read::Read;
 use crate::spec::Spec;
 use closure_kernel::closure::Region;
@@ -309,6 +311,8 @@ pub struct World<'s> {
     touched_accounts: BTreeSet<String>,
     flows: Vec<Flow>,
     traces: BTreeMap<String, Vec<String>>,
+    arrivals: BTreeMap<String, Vec<(u64, String)>>,
+    clock: Clock,
     moved: BTreeSet<String>,
     inbox: BTreeMap<String, Vec<Message>>,
     records: BTreeMap<String, Record>,
@@ -349,6 +353,12 @@ impl<'s> World<'s> {
                 .iter()
                 .filter_map(|s| s.place.clone().map(|p| (s.id.clone(), vec![p])))
                 .collect(),
+            arrivals: spec
+                .seats
+                .iter()
+                .filter_map(|s| s.place.clone().map(|p| (s.id.clone(), vec![(0, p)])))
+                .collect(),
+            clock: Clock::of(spec),
             moved: BTreeSet::new(),
             inbox: BTreeMap::new(),
             records: spec
@@ -592,20 +602,80 @@ impl<'s> World<'s> {
                     .entry(seat.to_owned())
                     .or_default()
                     .push(to.clone());
+                self.arrivals
+                    .entry(seat.to_owned())
+                    .or_default()
+                    .push((tick + 1, to.clone()));
                 self.moved.insert(seat.to_owned());
                 Effect::Moved
             }
         }
     }
 
-    /// The value of a read, or nothing (specification, section 5). `tools`
-    /// holds the values instruments gave, by instrument and value name.
+    /// Where a seat arrived, as `(tick, place)`, for places with coordinates:
+    /// its starting place at tick 0 and each place it moved to, at the tick
+    /// after the move.
     #[must_use]
-    pub fn value(
-        &self,
-        read: &Read,
-        tools: &BTreeMap<String, Option<BTreeMap<String, Value>>>,
-    ) -> Option<Value> {
+    pub fn arrivals(&self, seat: &str) -> Vec<(u64, String)> {
+        self.arrivals.get(seat).map_or_else(Vec::new, |a| {
+            a.iter()
+                .filter(|(_, p)| self.spec.world.at.contains_key(p))
+                .cloned()
+                .collect()
+        })
+    }
+
+    /// The fixes of the sensors a seat carries, at its arrivals (all, or
+    /// those of one tick).
+    fn track(&self, seat: &str, tick: Option<u64>) -> Value {
+        let mut fixes = Vec::new();
+        for (t, place) in self.arrivals(seat) {
+            if tick.is_some_and(|k| k != t) {
+                continue;
+            }
+            let Some([lon, lat]) = self.spec.world.at.get(&place) else {
+                continue;
+            };
+            for sensor in self.spec.sensors.iter().filter(|s| s.carried_by == seat) {
+                fixes.push(json!({
+                    "id": format!("{}-{t}", sensor.id),
+                    "kind": "position",
+                    "sensors": [sensor.id],
+                    "time": self.clock.at(t),
+                    "lon": lon,
+                    "lat": lat,
+                    "accuracy": sensor.accuracy,
+                }));
+            }
+        }
+        Value::Array(fixes)
+    }
+
+    /// A seat's claim, with the window of the run or of one tick.
+    fn claim(&self, seat: &str, tick: Option<u64>) -> Option<Value> {
+        let claim = self.spec.seat(seat)?.claim.as_ref()?;
+        let [lon, lat] = self.spec.world.at.get(&claim.place)?;
+        let (from, to) = tick.map_or((0, self.spec.test.ticks), |t| (t, t + 1));
+        Some(json!({
+            "lon": lon,
+            "lat": lat,
+            "radius": claim.radius,
+            "start": self.clock.at(from),
+            "end": self.clock.at(to),
+        }))
+    }
+
+    /// The value of a read, or nothing (specification, sections 5 and 7).
+    /// `tools` holds what instruments gave, by instrument and record.
+    #[must_use]
+    pub fn value(&self, read: &Read, tools: &BTreeMap<String, Gave>) -> Option<Value> {
+        // `s` or `s@t`.
+        let at = |s: &str| -> (String, Option<u64>) {
+            match s.split_once('@') {
+                Some((seat, t)) => (seat.to_owned(), t.parse().ok()),
+                None => (s.to_owned(), None),
+            }
+        };
         let yes_no = |b: bool| Value::from(if b { "yes" } else { "no" });
         match read {
             Read::Commitment(c) => self
@@ -647,10 +717,23 @@ impl<'s> World<'s> {
                     && e.effect == Effect::Presented
                     && matches!(&e.act, Some(Act::Present { consideration, .. }) if consideration == k)
             }))),
-            Read::Tool(i, g) => tools
-                .get(i)
-                .and_then(Option::as_ref)
-                .and_then(|values| values.get(g).cloned()),
+            Read::Tool(i, g, r) => {
+                let gave = tools.get(i)?;
+                let given = match r {
+                    Some(r) => gave.get(r)?,
+                    None if gave.len() == 1 => gave.values().next()?,
+                    None => return None,
+                };
+                given.get(g).cloned()
+            }
+            Read::Track(s) => {
+                let (seat, tick) = at(s);
+                Some(self.track(&seat, tick))
+            }
+            Read::Claim(s) => {
+                let (seat, tick) = at(s);
+                self.claim(&seat, tick)
+            }
             Read::Flows => Some(json!(self.flows)),
             Read::Balances => Some(json!(self.balances)),
         }

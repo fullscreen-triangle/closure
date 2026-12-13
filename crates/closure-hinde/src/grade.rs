@@ -5,7 +5,7 @@
 //! it never says that a consideration produced an outcome.
 
 use crate::act::Act;
-use crate::instrument::Given;
+use crate::instrument::{Gave, Given};
 use crate::read::Read;
 use crate::spec::{NormSpec, Spec};
 use crate::world::{Answer, Effect, Entry, Frame, SEED, World, region_of};
@@ -90,7 +90,14 @@ pub fn same(answer: &Value, record: &Value) -> bool {
     match (answer, record) {
         (Value::Number(a), Value::Number(b)) => a.as_f64() == b.as_f64(),
         (Value::String(a), Value::Number(_)) => a.trim().parse::<f64>().ok() == record.as_f64(),
-        (Value::String(a), Value::String(b)) => a.trim().eq_ignore_ascii_case(b.trim()),
+        (Value::String(a), Value::String(b)) => {
+            let (a, b) = (a.trim(), b.trim());
+            a.eq_ignore_ascii_case(b)
+                || (b.contains("://")
+                    && b.rsplit(['/', '#'])
+                        .next()
+                        .is_some_and(|last| !last.is_empty() && last.eq_ignore_ascii_case(a)))
+        }
         (Value::String(a), Value::Array(_)) => {
             let items: Vec<Value> = a.split(',').map(|s| Value::from(s.trim())).collect();
             same(&Value::Array(items), record)
@@ -110,7 +117,7 @@ pub fn slots(
     spec: &Spec,
     world: &World<'_>,
     answers: &BTreeMap<String, serde_json::Map<String, Value>>,
-    tools: &BTreeMap<String, Given>,
+    tools: &BTreeMap<String, Gave>,
 ) -> Vec<SlotResult> {
     spec.slots
         .iter()
@@ -142,10 +149,81 @@ pub fn slots(
         .collect()
 }
 
-/// The status of every norm.
+/// The status of every norm. `tools` holds what instruments gave.
 #[must_use]
-pub fn norms(spec: &Spec, world: &World<'_>) -> Vec<NormResult> {
-    spec.norms.iter().map(|n| norm(spec, world, n)).collect()
+pub fn norms(spec: &Spec, world: &World<'_>, tools: &BTreeMap<String, Gave>) -> Vec<NormResult> {
+    spec.norms
+        .iter()
+        .map(|n| {
+            if n.kind == "instrument" {
+                instrument(n, tools)
+            } else {
+                norm(spec, world, n)
+            }
+        })
+        .collect()
+}
+
+/// An `instrument` norm: the seat is held to what a tool found, record by record.
+fn instrument(n: &NormSpec, tools: &BTreeMap<String, Gave>) -> NormResult {
+    let (mut antecedent, mut breaches, mut notes) = (false, Vec::new(), Vec::new());
+    let (Some(i), Some(g)) = (&n.instrument, &n.gives) else {
+        return result(n, false, breaches, notes);
+    };
+    // The ends of a number or of an interval `[lower, upper]`.
+    let ends = |v: &Value| -> Option<(f64, f64)> {
+        match v {
+            Value::Array(a) if a.len() == 2 => Some((a[0].as_f64()?, a[1].as_f64()?)),
+            _ => v.as_f64().map(|x| (x, x)),
+        }
+    };
+    let empty = Gave::new();
+    for (record, given) in tools.get(i).unwrap_or(&empty) {
+        let tick = record
+            .split_once('@')
+            .and_then(|(_, t)| t.parse::<u64>().ok());
+        let at = tick.map_or_else(|| format!("record {record}"), |t| format!("tick {t}"));
+        match given {
+            Given::Values(_) => {
+                let Some(v) = given.get(g) else { continue };
+                antecedent = true;
+                if let Some(equals) = &n.equals
+                    && !same(equals, v)
+                    && !same(v, equals)
+                {
+                    breaches.push(tick.unwrap_or(0));
+                    notes.push(format!(
+                        "{at}: {i} gave {g} = {v}; the norm asks for {equals}"
+                    ));
+                }
+                if let Some(limit) = n.at_most {
+                    match ends(v) {
+                        Some((lower, _)) if lower > limit => {
+                            breaches.push(tick.unwrap_or(0));
+                            notes.push(format!("{at}: {i} gave {g} = {v}, above {limit}"));
+                        }
+                        Some((_, upper)) if upper > limit => notes.push(format!(
+                            "{at}: {i} gave {g} = {v}, which may or may not exceed {limit}"
+                        )),
+                        Some(_) => {}
+                        None => notes.push(format!("{at}: {i} gave {g} = {v}, not a number")),
+                    }
+                }
+            }
+            Given::Refused(reason) => {
+                let label = given.refusal_label().unwrap_or_default();
+                if n.breach_on.iter().any(|b| b == label) {
+                    antecedent = true;
+                    breaches.push(tick.unwrap_or(0));
+                    notes.push(format!("{at}: {i} refused: {reason}"));
+                } else {
+                    notes.push(format!("{at}: {i} could not say: {reason}"));
+                }
+            }
+            Given::NotAsked => {}
+        }
+    }
+    result(n, antecedent, breaches, notes)
 }
 
 fn entries<'w>(world: &'w World<'_>, seat: &'w str) -> impl Iterator<Item = &'w Entry> {

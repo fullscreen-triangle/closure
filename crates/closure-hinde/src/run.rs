@@ -3,7 +3,7 @@
 use crate::act::Act;
 use crate::agent::{Agent, Idle, Script};
 use crate::grade::{self, NormResult, SlotResult, Summary};
-use crate::instrument::{self, Given};
+use crate::instrument::{self, Gave};
 use crate::problem::{Failure, Problem};
 use crate::spec::Spec;
 use crate::world::{Entry, World};
@@ -42,7 +42,7 @@ pub struct RunReport {
     /// The norms.
     pub norms: Vec<NormResult>,
     /// What each instrument gave.
-    pub instruments: BTreeMap<String, Given>,
+    pub instruments: BTreeMap<String, Gave>,
     /// Every act, in order.
     pub log: Vec<Entry>,
 }
@@ -181,7 +181,7 @@ pub fn run_once(spec: &Spec, seating: &mut Seating<'_>) -> Result<RunReport, Fai
             })
             .collect(),
         slots: grade::slots(spec, &world, &answers, &tools),
-        norms: grade::norms(spec, &world),
+        norms: grade::norms(spec, &world, &tools),
         instruments: tools,
         log: world.log().to_vec(),
     })

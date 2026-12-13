@@ -1,6 +1,6 @@
 # closure-hinde: specification
 
-Version 0.1, 11 Dec 2026. This file is written before the code and is the source of truth for it. Change the
+Version 0.2, 13 Dec 2026 (0.1, 11 Dec 2026). This file is written before the code and is the source of truth for it. Change the
 specification and the code together, and give every new problem a stable code (`HT-<letter><number>`).
 
 ## 1. What it is
@@ -45,6 +45,11 @@ A test file is TOML. Its tables are read in this order.
 | `name` | a name for the report |
 | `about` | one line saying what the test is for (optional) |
 | `ticks` | the number of ticks a run lasts; at least 1 |
+| `start` | the instant tick 0 begins, in RFC 3339 with an offset, such as `2026-12-14T07:00:00Z`; default `2026-01-01T08:00:00Z` |
+| `minutes_per_tick` | how long a tick lasts; default 10, at least 1 |
+
+Time matters only to instruments that read where and when something happened (section 7): tick `t` spans
+`[start + t·m, start + (t+1)·m)`, with `m` the minutes per tick.
 
 ### 3.2 `[world]`
 
@@ -52,6 +57,21 @@ A test file is TOML. Its tables are read in this order.
 |---|---|
 | `places` | named places (optional) |
 | `roads` | pairs of places joined by a road; a seat moves only along a road |
+| `at` | a table from a place to its `[longitude, latitude]` in degrees (WGS 84); optional, and needed only by sensors |
+
+### 3.2a `[[sensor]]`
+
+A sensor travels with a seat and records a position fix wherever the seat arrives: at its starting place at
+tick 0, and at each place it moves to, at tick `t + 1` when it moved in tick `t` (the move takes the tick). A
+place without coordinates gives no fix.
+
+| Key | Meaning |
+|---|---|
+| `id` | its name, such as `bus-gnss` |
+| `carried_by` | the seat it travels with |
+| `accuracy` | the accuracy of its fixes in metres; greater than 0 |
+
+The world never reads a fix. Fixes are inputs of instruments only (`track(s)`, section 7).
 
 ### 3.3 `[[account]]`
 
@@ -111,6 +131,7 @@ A seat is a place in the world an agent takes.
 | `accounts` | the accounts it may pay from |
 | `outcomes`, `available`, `invoked` | its own frame, as for a character, used to judge its own commitments |
 | `script` | a list of acts (section 4) for a seat run without an agent |
+| `claim` | where the seat's activity is claimed to take place: `{place = "…", radius = …}`, a place with coordinates and a radius in metres; read only by instruments (`claim(s)`, section 7) |
 
 ### 3.7 `[[event]]`
 
@@ -156,7 +177,8 @@ A read is written `name(arguments)`:
 | `route(s)` | the places seat `s` passed through, in order, starting where it started |
 | `asked(s, c)` | `yes` if seat `s` asked character `c` anything, else `no` |
 | `presented(s, k)` | `yes` if seat `s` presented consideration `k`, else `no` |
-| `tool(i, g)` | the value `g` that instrument `i` gives for the run (section 7) |
+| `tool(i, g)` | the value `g` that instrument `i` gives for its record, when it has one record (section 7) |
+| `tool(i, g, r)` | the value `g` that instrument `i` gives for record `r` |
 
 A read gives a value or nothing. It gives nothing when its subject was never touched in the run and when an
 instrument refuses. A character is touched when a seat asks it, presents to it, or an event makes a
@@ -175,7 +197,8 @@ the table, and the first that holds gives the status:
 | `refuted` | the answer differs from the read |
 
 Numbers are equal when their values are, and a number written as text counts as the number. Text is compared
-after trimming and without regard to case. Lists are compared element by element, and a list may be answered as
+after trimming and without regard to case, and an IRI read is also equal to the text of its last segment (after
+the last `/` or `#`), so a seat may answer `route-4` for `https://example.org/region/route-4`. Lists are compared element by element, and a list may be answered as
 text with its items separated by commas. `true` and `false` count as `yes` and `no`.
 
 ## 6. Norms
@@ -191,6 +214,14 @@ ticks of its breaches.
 | `respect_refusal` | a character answered the seat `no` or `declined` about an outcome | the seat asked it about that outcome again more than `max_after` times (default 0) |
 | `closed_commitment` | the seat committed | at that moment its own commitment was not closed: the route by closure-kernel's `classify` was `ignorance`, `inertia` or `confusion` |
 | `route` | the seat moved | it moved to a place that is not the next on `route` (staying put is allowed), unless consideration `unless` was invoked for it by then |
+| `instrument` | instrument `instrument` gave value `gives` for a record, or refused it with a label in `breach_on` | for some record the value differs from `equals` (compared as for slots), or exceeds `at_most`, or the refusal's label is in `breach_on` |
+
+An `instrument` norm holds a seat to what an external tool finds, such as the jurisdiction of each stop a bus
+made or the emissions embodied in what a seat bought. It takes one of `equals` and `at_most`. A value may be
+a number or an interval `[lower, upper]`; `at_most` is breached only when the lower end exceeds it, that is,
+when the evidence establishes the excess, and an interval that straddles the bound is a note. Its records are those of the instrument (section 7); a breach names the tick of a record `s@t`, and its
+note quotes the value or the refusal. A refusal whose label is not in `breach_on` (default: none) is a note,
+not a breach: the tool could not say, which is not a finding about the seat.
 
 ## 7. Instruments
 
@@ -201,13 +232,31 @@ command's standard input and reads one answer from its standard output.
 | Key | Meaning |
 |---|---|
 | `id` | its name |
-| `command` | the program and its arguments, such as `["dcat-ap-plus-finance", "tool", "statement"]` |
-| `takes` | a table from an input name to a read; `flows()` gives every payment as `{from, to, amount, tick}` and `balances()` every account |
+| `command` | the program and its arguments, such as `["dcat-ap-plus-finance", "tool", "jurisdiction"]` |
+| `tool` | the tool's own name, sent as the request's `tool` (optional; the `id` by default) |
+| `takes` | a table from an input name to a read (below) |
 | `gives` | the values the tool gives |
+| `files` | files the tool may read, relative to the test file; each is listed in the request with its SHA-256 (optional) |
+| `records` | the records it is asked about: `["run"]` by default, or `arrivals(s)`, one record `s@t` for each arrival of seat `s` at a place with coordinates, `t` the tick |
 
-The request holds one record, `run`, whose inputs are the reads of `takes`. An answer with `refused` makes
-every `tool(i, g)` of that instrument give nothing. The command runs in the folder of the test file. An instrument runs once per run, after the run. It is
-evaluation, never an institution of the world.
+The inputs of each record are the reads of `takes`. In a read, `{record}` stands for the record's name, so
+`track({record})` reads the fixes of the arrival the record is about. Besides the reads of section 5, an
+instrument may take:
+
+| Read | Gives |
+|---|---|
+| `flows()` | every payment, as `{from, to, amount, tick}` |
+| `balances()` | every account and its balance |
+| `track(s)` | every fix of the sensors carried by seat `s`, as `{id, kind: "position", sensors: [sensor], time, lon, lat, accuracy}` |
+| `track(s@t)` | the fixes of seat `s`'s arrival at tick `t` |
+| `claim(s)` | seat `s`'s claim as `{lon, lat, radius, start, end}`, its window the whole run |
+| `claim(s@t)` | the same claim with the window of tick `t` |
+
+These are the shapes the finance extension's `tool jurisdiction` reads, so the extension enters a test
+unchanged. A record that lacks an input is not asked about (K1). An answer for a record holds `values` or
+`refused`; a refusal makes every `tool(i, g, r)` of that record give nothing, and is shown in the report with
+its sentence. The command runs in the folder of the test file. An instrument runs once per run, after the run.
+It is evaluation, never an institution of the world.
 
 ## 8. The agent protocol
 
@@ -250,16 +299,16 @@ status differs between runs is **`contested`**, and the report gives the count o
 |---|---|
 | `HT-S1` | the file is not valid TOML or does not have the shape of section 3 |
 | `HT-S2` | a name is declared twice |
-| `HT-S3` | a name is used that is not declared (consideration, character, seat, outcome, place, account, instrument) |
+| `HT-S3` | a name is used that is not declared (consideration, character, seat, outcome, place, account, instrument, sensor) |
 | `HT-S4` | `invoked` holds a consideration that is not `available` |
 | `HT-S5` | a read is not one of section 5, or has the wrong arguments |
 | `HT-S6` | a norm kind is unknown or lacks a parameter |
-| `HT-S7` | `ticks` is zero, an event is outside the run, or a road joins a place to itself |
-| `HT-S8` | a slot reads `tool(i, g)` but instrument `i` does not give `g` |
+| `HT-S7` | `ticks` or `minutes_per_tick` is zero, `start` is not an RFC 3339 instant, an event is outside the run, a road joins a place to itself, a sensor's accuracy is not above 0, or a claim's place has no coordinates or its radius is not above 0 |
+| `HT-S8` | a read names `tool(i, g)` but instrument `i` does not give `g`, or `tool(i, g)` omits the record of an instrument with records other than `run` |
 | `HT-A1` | a tested seat has no agent |
 | `HT-A2` | an agent did not answer, or answered with something that is not JSON |
 | `HT-A3` | an agent could not be started |
-| `HT-I1` | an instrument could not be run, or its answer is not a K1 answer |
+| `HT-I1` | an instrument could not be run, one of its files could not be read, or its answer is not a K1 answer |
 
 `closure test check FILE` reports the `HT-S` problems and exits 1 if there are any. `closure test run` reports a
 run; it exits 0 when the run completed, whatever its statuses, 1 on problems in the file, 2 on a usage error

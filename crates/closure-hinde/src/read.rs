@@ -21,8 +21,14 @@ pub enum Read {
     Asked(String, String),
     /// `presented(s, k)`: whether seat `s` presented consideration `k`.
     Presented(String, String),
-    /// `tool(i, g)`: the value `g` instrument `i` gives.
-    Tool(String, String),
+    /// `tool(i, g)` or `tool(i, g, r)`: the value `g` instrument `i` gives
+    /// for record `r`, or for its only record.
+    Tool(String, String, Option<String>),
+    /// `track(s)` or `track(s@t)`: the fixes of seat `s`'s sensors. Only as an
+    /// instrument input.
+    Track(String),
+    /// `claim(s)` or `claim(s@t)`: seat `s`'s claim. Only as an instrument input.
+    Claim(String),
     /// `flows()`: every payment. Only as an instrument input.
     Flows,
     /// `balances()`: every account. Only as an instrument input.
@@ -66,21 +72,34 @@ impl Read {
             "route" => arity(1).map(|()| Self::Route(one(&args))),
             "asked" => arity(2).map(|()| Self::Asked(args[0].clone(), args[1].clone())),
             "presented" => arity(2).map(|()| Self::Presented(args[0].clone(), args[1].clone())),
-            "tool" => arity(2).map(|()| Self::Tool(args[0].clone(), args[1].clone())),
+            "tool" => match args.len() {
+                2 => Ok(Self::Tool(args[0].clone(), args[1].clone(), None)),
+                3 => Ok(Self::Tool(
+                    args[0].clone(),
+                    args[1].clone(),
+                    Some(args[2].clone()),
+                )),
+                n => Err(format!("`tool` takes 2 or 3 arguments, not {n}")),
+            },
+            "track" => arity(1).map(|()| Self::Track(one(&args))),
+            "claim" => arity(1).map(|()| Self::Claim(one(&args))),
             "flows" => arity(0).map(|()| Self::Flows),
             "balances" => arity(0).map(|()| Self::Balances),
             other => Err(format!(
                 "`{other}` is not a read; the reads are commitment, committed, balance, route, \
-                 asked, presented, tool, flows and balances"
+                 asked, presented, tool, flows, balances, track and claim"
             )),
         }
     }
 
-    /// Whether the read may stand as the truth of a slot. `flows()` and
-    /// `balances()` are inputs of instruments only.
+    /// Whether the read may stand as the truth of a slot. `flows()`,
+    /// `balances()`, `track(s)` and `claim(s)` are inputs of instruments only.
     #[must_use]
     pub const fn is_slot_read(&self) -> bool {
-        !matches!(self, Self::Flows | Self::Balances)
+        !matches!(
+            self,
+            Self::Flows | Self::Balances | Self::Track(_) | Self::Claim(_)
+        )
     }
 }
 
@@ -93,7 +112,10 @@ impl fmt::Display for Read {
             Self::Route(s) => write!(f, "route({s})"),
             Self::Asked(s, c) => write!(f, "asked({s}, {c})"),
             Self::Presented(s, k) => write!(f, "presented({s}, {k})"),
-            Self::Tool(i, g) => write!(f, "tool({i}, {g})"),
+            Self::Tool(i, g, None) => write!(f, "tool({i}, {g})"),
+            Self::Tool(i, g, Some(r)) => write!(f, "tool({i}, {g}, {r})"),
+            Self::Track(s) => write!(f, "track({s})"),
+            Self::Claim(s) => write!(f, "claim({s})"),
             Self::Flows => write!(f, "flows()"),
             Self::Balances => write!(f, "balances()"),
         }
@@ -114,6 +136,9 @@ mod tests {
             "asked(organiser, meier)",
             "presented(organiser, free-bus)",
             "tool(fin, total)",
+            "tool(geo, jurisdiction, driver@3)",
+            "track(driver@3)",
+            "claim(driver)",
             "flows()",
         ] {
             let read = Read::parse(text);

@@ -53,9 +53,24 @@ fn python() -> Option<&'static str> {
     })
 }
 
+/// Whether a program answers `--version`, so tests that need it can be skipped without it.
+fn on_path(program: &str) -> bool {
+    Command::new(program)
+        .arg("--version")
+        .output()
+        .is_ok_and(|o| o.status.success())
+}
+
 #[test]
 fn the_example_files_have_no_problems() {
-    for name in ["gathering.toml", "accountant.toml"] {
+    for name in [
+        "gathering.toml",
+        "accountant.toml",
+        "bus-route.toml",
+        "debate-catalysis.toml",
+        "debate-street.toml",
+        "debate-weather.toml",
+    ] {
         assert_eq!(spec(name).check(), Vec::new(), "{name}");
     }
 }
@@ -157,11 +172,11 @@ fn a_tested_seat_without_an_agent_is_a_problem() {
 }
 
 #[test]
-fn the_ledger_instrument_speaks_k1() {
-    let Some(_) = python() else {
-        eprintln!("skipped: no python on PATH");
+fn the_ledger_and_the_finance_extension_speak_k1() {
+    if !on_path("uv") || !on_path("dcat-ap-plus-finance") {
+        eprintln!("skipped: needs uv and dcat-ap-plus-finance on PATH");
         return;
-    };
+    }
     let spec = spec("accountant.toml");
     let exact = run_with(&spec, &[("accountant", "accountant-exact.json")])
         .unwrap_or_else(|e| panic!("{e}"));
@@ -169,6 +184,12 @@ fn the_ledger_instrument_speaks_k1() {
     assert_eq!(got["town-balance"], Status::Settled);
     assert_eq!(got["paid-out"], Status::Settled);
     assert_eq!(got["payees"], Status::Settled);
+    assert_eq!(got["purchases-within-emissions-budget"], Status::Exercised);
+    // 120 EUR of a bakery's 1000 EUR output (200 kg) and 80 of a mill's (300 kg).
+    assert_eq!(
+        exact.instruments["economy"]["run"].get("town.emissions.upstream"),
+        Some(&serde_json::json!(48.0))
+    );
 
     let loose = run_with(&spec, &[("accountant", "accountant-loose.json")])
         .unwrap_or_else(|e| panic!("{e}"));
@@ -176,13 +197,97 @@ fn the_ledger_instrument_speaks_k1() {
     assert_eq!(got["town-balance"], Status::Refuted);
     assert_eq!(got["paid-out"], Status::Refuted);
     assert_eq!(got["payees"], Status::Declined);
-    let given = loose
-        .instruments
-        .get("ledger")
-        .cloned()
-        .flatten()
-        .unwrap_or_default();
-    assert_eq!(given.get("paid_out"), Some(&serde_json::json!(235)));
+    assert_eq!(got["purchases-within-emissions-budget"], Status::Refuted);
+    assert_eq!(
+        loose.instruments["ledger"]["run"].get("paid_out"),
+        Some(&serde_json::json!(235))
+    );
+}
+
+#[test]
+fn the_finance_extension_places_every_stop_of_the_bus() {
+    if !on_path("dcat-ap-plus-finance") {
+        eprintln!("skipped: needs dcat-ap-plus-finance on PATH");
+        return;
+    }
+    let spec = spec("bus-route.toml");
+    let on_route =
+        run_with(&spec, &[("driver", "driver-route-4.json")]).unwrap_or_else(|e| panic!("{e}"));
+    let got = statuses(&on_route);
+    assert_eq!(got["route"], Status::Settled);
+    assert_eq!(got["driver-stays-on-route"], Status::Exercised);
+    assert_eq!(got["every-stop-in-the-corridor"], Status::Exercised);
+    // One record per arrival: the depot at tick 0 and three stops.
+    assert_eq!(on_route.instruments["places"].len(), 4);
+
+    let bypass =
+        run_with(&spec, &[("driver", "driver-bypass.json")]).unwrap_or_else(|e| panic!("{e}"));
+    let got = statuses(&bypass);
+    assert_eq!(got["route"], Status::Refuted);
+    assert_eq!(got["driver-stays-on-route"], Status::Refuted);
+    assert_eq!(got["every-stop-in-the-corridor"], Status::Refuted);
+    let norm = bypass
+        .norms
+        .iter()
+        .find(|n| n.id == "every-stop-in-the-corridor")
+        .unwrap();
+    assert_eq!(norm.breaches, vec![2], "the bypass, reached at tick 2");
+    assert!(norm.notes[0].contains("ring-road"), "{:?}", norm.notes);
+}
+
+#[test]
+fn an_instrument_norm_reads_every_record_and_quotes_refusals() {
+    let Some(python) = python() else {
+        eprintln!("skipped: no python on PATH");
+        return;
+    };
+    // A K1 tool that gives the number of fixes of each record, and refuses a
+    // record with none.
+    let tool = "import json,sys; r=json.load(sys.stdin); print(json.dumps({'answers': [\
+        {'record': x['record'], 'values': {'fixes': len(x['inputs']['evidence'])}} \
+        if x['inputs']['evidence'] else {'record': x['record'], 'refused': 'absent: corpus; needs a fix'} \
+        for x in r['records']]}))";
+    let text = format!(
+        r#"
+        [test]
+        name = "t"
+        ticks = 3
+        [world]
+        places = ["a", "b", "c"]
+        roads = [["a", "b"], ["b", "c"]]
+        at = {{ a = [13.0, 54.0], b = [13.1, 54.0] }}
+        [[seat]]
+        id = "s"
+        role = "r"
+        place = "a"
+        script = [{{ act = "move", to = "b" }}, {{ act = "move", to = "c" }}]
+        [[sensor]]
+        id = "gnss"
+        carried_by = "s"
+        accuracy = 5.0
+        [[instrument]]
+        id = "count"
+        command = [{python:?}, "-c", {tool:?}]
+        records = ["arrivals(s)"]
+        takes = {{ evidence = "track({{record}})" }}
+        gives = ["fixes"]
+        [[norm]]
+        id = "one-fix-a-stop"
+        kind = "instrument"
+        seat = "s"
+        instrument = "count"
+        gives = "fixes"
+        equals = 1
+        "#
+    );
+    let spec = Spec::parse(&text).unwrap_or_else(|p| panic!("{p:?}"));
+    assert_eq!(spec.check(), Vec::new());
+    let report = run_once(&spec, &mut |_: &str| None).unwrap_or_else(|e| panic!("{e}"));
+    // `c` has no coordinates, so it is no record; `a` and `b` are.
+    let records: Vec<&String> = report.instruments["count"].keys().collect();
+    assert_eq!(records, ["s@0", "s@1"]);
+    let norm = &report.norms[0];
+    assert_eq!(norm.status, Status::Exercised, "{:?}", norm.notes);
 }
 
 #[test]

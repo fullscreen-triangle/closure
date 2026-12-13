@@ -1,0 +1,5 @@
+iri,agent,class,output_lower,output_upper,output_unit,measure_lower,measure_upper,measure_unit,label
+https://example.org/closure/activity/gathering,https://example.org/closure/agent/town,https://example.org/closure/class/event,1,,http://qudt.org/vocab/unit/NUM,1,,http://qudt.org/vocab/unit/NUM,Saturday's gathering
+https://example.org/closure/activity/baking,https://example.org/closure/agent/bakery,https://example.org/closure/class/baking,1000,,http://qudt.org/vocab/currency/EUR,1000,,http://qudt.org/vocab/currency/EUR,Baking
+https://example.org/closure/activity/milling,https://example.org/closure/agent/mill,https://example.org/closure/class/milling,1000,,http://qudt.org/vocab/currency/EUR,1000,,http://qudt.org/vocab/currency/EUR,Milling
+https://example.org/closure/activity/catering,https://example.org/closure/agent/caterer,https://example.org/closure/class/catering,500,,http://qudt.org/vocab/currency/EUR,500,,http://qudt.org/vocab/currency/EUR,Catering

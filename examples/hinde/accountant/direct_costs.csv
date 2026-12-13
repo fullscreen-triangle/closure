@@ -1,0 +1,9 @@
+activity,dimension,lower,upper,unit,basis,source
+https://example.org/closure/activity/gathering,https://example.org/closure/dimension/outlay,0,,http://qudt.org/vocab/currency/EUR,supplied,illustrative
+https://example.org/closure/activity/gathering,https://example.org/closure/dimension/emissions,0,,http://qudt.org/vocab/unit/KiloGM,supplied,illustrative
+https://example.org/closure/activity/baking,https://example.org/closure/dimension/outlay,600,,http://qudt.org/vocab/currency/EUR,supplied,illustrative
+https://example.org/closure/activity/baking,https://example.org/closure/dimension/emissions,200,,http://qudt.org/vocab/unit/KiloGM,supplied,illustrative
+https://example.org/closure/activity/milling,https://example.org/closure/dimension/outlay,700,,http://qudt.org/vocab/currency/EUR,supplied,illustrative
+https://example.org/closure/activity/milling,https://example.org/closure/dimension/emissions,300,,http://qudt.org/vocab/unit/KiloGM,supplied,illustrative
+https://example.org/closure/activity/catering,https://example.org/closure/dimension/outlay,300,,http://qudt.org/vocab/currency/EUR,supplied,illustrative
+https://example.org/closure/activity/catering,https://example.org/closure/dimension/emissions,400,,http://qudt.org/vocab/unit/KiloGM,supplied,illustrative

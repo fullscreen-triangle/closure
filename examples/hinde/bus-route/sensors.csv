@@ -1,0 +1,3 @@
+sensor,depends_on
+bus-gnss,bus-telematics
+ticket-terminal,ticketing-backend

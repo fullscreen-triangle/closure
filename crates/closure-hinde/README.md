@@ -97,17 +97,37 @@ The world's invariants hold (`closure doctor`), and this crate keeps to them fro
 ## Instruments and the programme's extensions
 
 An instrument is a program that speaks hinde's K1 tool protocol. It reads one request on standard input and
-writes one answer on standard output. The request holds the record `run`, whose inputs are reads of the world:
-`flows()` for every payment and `balances()` for every account. A slot reads what the instrument gives with
-`tool(i, g)`. `examples/hinde/tools/ledger_tool.py` is a minimal one. A finance extension, or any other
-extension whose tool takes the world's records, enters the same way. If an instrument refuses, its values are
-`idle`.
+writes one answer on standard output. By default the request holds one record, `run`, whose inputs are reads of
+the world: `flows()` for every payment and `balances()` for every account. A slot reads what the instrument
+gives with `tool(i, g)`, and a norm of kind `instrument` holds a seat to it (`equals`, or `at_most` for a
+budget). `examples/hinde/tools/ledger_tool.py` is a minimal one. If an instrument refuses, its values are
+`idle`, and the report quotes the refusal.
+
+The extensions enter unchanged. In `examples/hinde/bus-route.toml` the places have coordinates and two
+`[[sensor]]`s travel with the driver. The instrument is `dcat-ap-plus-finance tool jurisdiction`, asked about
+one record per stop (`records = ["arrivals(driver)"]`), each with that stop's fixes (`track({record})`) and the
+driver's claim (`claim({record})`), and with the extension's conventions and the declared regions listed in
+`files` with their digests. A norm holds the driver to the route's region at every stop:
+
+```bash
+uv tool install dcat-ap-plus-finance      # or the closure installer's finance task
+closure test run examples/hinde/bus-route.toml \
+  --agent driver=script:examples/hinde/agents/driver-bypass.json
+```
+
+The driver who takes the bypass is refuted twice and independently: by the world's own trace (`route`) and by
+the extension, which saw only the fixes. In `examples/hinde/accountant.toml`, `tools/fin_economy.py` turns every
+payment into a flow of the economy declared in `accountant/` and asks the extension for the emissions embodied
+in what the town bought; paying the caterer, which the brief did not ask for, breaks a budget the brief never
+mentions.
 
 ## Agents
 
 Any program that speaks the protocol of `SPECIFICATION.md` section 8 can take a seat (`closure test protocol`
 prints it). The view a seat receives holds its place, roads, accounts, the considerations it knows, its own
 frame, the characters and their outcomes, the other seats and its inbox. It never holds what is available to a
-character. `script:FILE.json` plays fixed acts and answers, and `idle` waits. `ollama_agent.py` passes every
-message to a local model and passes its JSON back. When the model's reply holds no JSON, the adapter sends
+character. `script:FILE.json` plays fixed acts and answers, and `idle` waits. `model_agent.py` passes every
+message to a model (a local Ollama server, or `--api openai` for any OpenAI-compatible server) and passes its
+JSON back; `--model` picks the model, so two seats can hold two different models, as in the debates
+(`debate-catalysis.toml`, `debate-street.toml`, `debate-weather.toml`). When the model's reply holds no JSON, the adapter sends
 `wait` with the reply attached, so the log shows what the model actually said.

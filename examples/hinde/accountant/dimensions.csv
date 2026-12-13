@@ -1,0 +1,3 @@
+iri,unit,quantity_kind,label
+https://example.org/closure/dimension/outlay,http://qudt.org/vocab/currency/EUR,http://qudt.org/vocab/quantitykind/Currency,Monetary outlay
+https://example.org/closure/dimension/emissions,http://qudt.org/vocab/unit/KiloGM,http://qudt.org/vocab/quantitykind/Mass,Greenhouse-gas emissions (CO2-equivalent)

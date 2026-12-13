@@ -1,0 +1,3 @@
+iri,label,wkt
+https://example.org/closure/region/route-4,Route 4 corridor (illustrative),"POLYGON ((13.36 54.084, 13.39 54.084, 13.39 54.1, 13.36 54.1, 13.36 54.084))"
+https://example.org/closure/region/ring-road,Ring road district (illustrative),"POLYGON ((13.36 54.07, 13.39 54.07, 13.39 54.084, 13.36 54.084, 13.36 54.07))"

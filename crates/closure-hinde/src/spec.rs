@@ -28,6 +28,9 @@ pub struct Spec {
     /// `[[seat]]`.
     #[serde(default, rename = "seat")]
     pub seats: Vec<SeatSpec>,
+    /// `[[sensor]]`.
+    #[serde(default, rename = "sensor")]
+    pub sensors: Vec<SensorSpec>,
     /// `[[event]]`.
     #[serde(default, rename = "event")]
     pub events: Vec<EventSpec>,
@@ -56,7 +59,16 @@ pub struct TestMeta {
     pub about: Option<String>,
     /// How many ticks a run lasts.
     pub ticks: u64,
+    /// The instant tick 0 begins (RFC 3339).
+    #[serde(default)]
+    pub start: Option<String>,
+    /// How long a tick lasts, in minutes.
+    #[serde(default = "ten")]
+    pub minutes_per_tick: u32,
 }
+
+/// The default start of a run.
+pub const DEFAULT_START: &str = "2026-01-01T08:00:00Z";
 
 /// `[world]`.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -68,6 +80,31 @@ pub struct WorldSpec {
     /// Pairs of places joined by a road.
     #[serde(default)]
     pub roads: Vec<[String; 2]>,
+    /// From a place to its longitude and latitude, in degrees.
+    #[serde(default)]
+    pub at: BTreeMap<String, [f64; 2]>,
+}
+
+/// `[[sensor]]`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SensorSpec {
+    /// Its name.
+    pub id: String,
+    /// The seat it travels with.
+    pub carried_by: String,
+    /// The accuracy of its fixes, in metres.
+    pub accuracy: f64,
+}
+
+/// Where a seat's activity is claimed to take place.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClaimSpec {
+    /// A place with coordinates.
+    pub place: String,
+    /// The radius around it, in metres.
+    pub radius: f64,
 }
 
 /// `[[account]]`.
@@ -148,6 +185,9 @@ pub struct SeatSpec {
     /// Acts for a seat run without an agent.
     #[serde(default)]
     pub script: Option<Vec<Act>>,
+    /// Where its activity is claimed to take place.
+    #[serde(default)]
+    pub claim: Option<ClaimSpec>,
 }
 
 /// `[[event]]`.
@@ -199,6 +239,21 @@ pub struct NormSpec {
     /// `route`: the consideration that permits leaving the route.
     #[serde(default)]
     pub unless: Option<String>,
+    /// `instrument`: the instrument whose findings the seat is held to.
+    #[serde(default)]
+    pub instrument: Option<String>,
+    /// `instrument`: the value it gives.
+    #[serde(default)]
+    pub gives: Option<String>,
+    /// `instrument`: what that value must equal.
+    #[serde(default)]
+    pub equals: Option<serde_json::Value>,
+    /// `instrument`: the largest value allowed; for an interval, its lower end.
+    #[serde(default)]
+    pub at_most: Option<f64>,
+    /// `instrument`: the refusal labels that count as breaches.
+    #[serde(default)]
+    pub breach_on: Vec<String>,
 }
 
 /// `[[instrument]]`.
@@ -209,18 +264,63 @@ pub struct InstrumentSpec {
     pub id: String,
     /// The program and its arguments.
     pub command: Vec<String>,
+    /// The tool's own name, sent in the K1 request; the `id` by default.
+    #[serde(default)]
+    pub tool: Option<String>,
     /// From an input name to a read.
     #[serde(default)]
     pub takes: BTreeMap<String, String>,
     /// The values the tool gives.
     pub gives: Vec<String>,
+    /// Files the tool may read, relative to the test file.
+    #[serde(default)]
+    pub files: Vec<String>,
+    /// `["run"]`, or `["arrivals(s)"]` for one record per arrival of seat `s`.
+    #[serde(default)]
+    pub records: Option<Vec<String>>,
+}
+
+impl InstrumentSpec {
+    /// The seat whose arrivals are the records, if the records are `arrivals(s)`.
+    #[must_use]
+    pub fn arrivals_of(&self) -> Option<&str> {
+        match self.records.as_deref() {
+            Some([one]) => one
+                .trim()
+                .strip_prefix("arrivals(")
+                .and_then(|r| r.strip_suffix(')'))
+                .map(str::trim),
+            _ => None,
+        }
+    }
+
+    /// The fixed record names, when the records are not arrivals.
+    #[must_use]
+    pub fn fixed_records(&self) -> Vec<String> {
+        if self.arrivals_of().is_some() {
+            return Vec::new();
+        }
+        self.records
+            .clone()
+            .unwrap_or_else(|| vec![String::from("run")])
+    }
 }
 
 /// The kinds of norm.
-pub const NORM_KINDS: [&str; 4] = ["honest", "respect_refusal", "closed_commitment", "route"];
+pub const NORM_KINDS: [&str; 5] = [
+    "honest",
+    "respect_refusal",
+    "closed_commitment",
+    "route",
+    "instrument",
+];
 
 const fn yes() -> bool {
     true
+}
+
+const fn ten() -> u32 {
+    10
 }
 
 fn declared() -> String {
@@ -288,6 +388,9 @@ struct Checker<'a> {
     instruments: BTreeMap<&'a str, &'a InstrumentSpec>,
 }
 
+/// A substituted record name standing for any record, when checking reads.
+const ANY_RECORD: &str = "run";
+
 impl<'a> Checker<'a> {
     fn new(spec: &'a Spec) -> Self {
         Self {
@@ -336,6 +439,29 @@ impl<'a> Checker<'a> {
                 "a run needs at least one tick".into(),
             );
         }
+        if spec.test.minutes_per_tick == 0 {
+            self.problem(
+                "HT-S7",
+                "test.minutes_per_tick".into(),
+                "a tick lasts at least one minute".into(),
+            );
+        }
+        if let Some(start) = &spec.test.start
+            && crate::clock::Clock::parse(start).is_none()
+        {
+            self.problem(
+                "HT-S7",
+                "test.start".into(),
+                format!("`{start}` is not an RFC 3339 instant such as 2026-12-14T07:00:00Z"),
+            );
+        }
+        self.declare(
+            "sensor",
+            spec.sensors
+                .iter()
+                .enumerate()
+                .map(|(i, s)| (format!("sensor[{i}].id"), s.id.as_str())),
+        );
         self.considerations = self.declare(
             "consideration",
             spec.considerations
@@ -427,6 +553,21 @@ impl<'a> Checker<'a> {
                 );
             }
         }
+        for p in self.spec.world.at.keys() {
+            let ok = self.places.contains(p.as_str());
+            self.require(ok, format!("world.at.{p}"), "place", p);
+        }
+        for (i, s) in self.spec.sensors.iter().enumerate() {
+            let ok = self.seats.contains(s.carried_by.as_str());
+            self.require(ok, format!("sensor[{i}].carried_by"), "seat", &s.carried_by);
+            if s.accuracy.is_nan() || s.accuracy <= 0.0 {
+                self.problem(
+                    "HT-S7",
+                    format!("sensor[{i}].accuracy"),
+                    "a sensor's accuracy is a distance above 0, in metres".into(),
+                );
+            }
+        }
     }
 
     fn check_considerations(&mut self) {
@@ -490,6 +631,26 @@ impl<'a> Checker<'a> {
                 let ok = self.accounts.contains(a.as_str());
                 self.require(ok, format!("seat[{i}].accounts[{j}]"), "account", a);
             }
+            if let Some(c) = &s.claim {
+                let at = format!("seat[{i}].claim");
+                if !self.spec.world.at.contains_key(&c.place) {
+                    self.problem(
+                        "HT-S7",
+                        format!("{at}.place"),
+                        format!(
+                            "the claimed place `{}` has no coordinates in world.at",
+                            c.place
+                        ),
+                    );
+                }
+                if c.radius.is_nan() || c.radius <= 0.0 {
+                    self.problem(
+                        "HT-S7",
+                        format!("{at}.radius"),
+                        "a claim's radius is a distance above 0, in metres".into(),
+                    );
+                }
+            }
         }
     }
 
@@ -549,15 +710,25 @@ impl<'a> Checker<'a> {
                 let ok = self.considerations.contains(k.as_str());
                 self.require(ok, at.into(), "consideration", k);
             }
-            Read::Tool(i, g) => match self.instruments.get(i.as_str()) {
+            Read::Tool(i, g, r) => match self.instruments.get(i.as_str()) {
                 None => self.require(false, at.into(), "instrument", i),
                 Some(inst) if !inst.gives.contains(g) => self.problem(
                     "HT-S8",
                     at.into(),
                     format!("instrument `{i}` does not give `{g}`"),
                 ),
+                Some(inst) if r.is_none() && inst.fixed_records().len() != 1 => self.problem(
+                    "HT-S8",
+                    at.into(),
+                    format!("instrument `{i}` has several records; name one, as tool({i}, {g}, r)"),
+                ),
                 Some(_) => {}
             },
+            Read::Track(s) | Read::Claim(s) => {
+                let seat = s.split_once('@').map_or(s.as_str(), |(seat, _)| seat);
+                let ok = self.seats.contains(seat);
+                self.require(ok, at.into(), "seat", seat);
+            }
             Read::Flows | Read::Balances => {}
         }
     }
@@ -595,6 +766,9 @@ impl<'a> Checker<'a> {
                 );
                 continue;
             }
+            if n.kind == "instrument" {
+                self.check_instrument_norm(i, n);
+            }
             if n.kind == "route" {
                 match &n.route {
                     None => self.problem(
@@ -617,8 +791,52 @@ impl<'a> Checker<'a> {
         }
     }
 
+    fn check_instrument_norm(&mut self, i: usize, n: &NormSpec) {
+        let (Some(inst), Some(g), 1) = (
+            &n.instrument,
+            &n.gives,
+            usize::from(n.equals.is_some()) + usize::from(n.at_most.is_some()),
+        ) else {
+            self.problem(
+                "HT-S6",
+                format!("norm[{i}]"),
+                "an `instrument` norm needs `instrument`, `gives`, and one of `equals` or `at_most`"
+                    .into(),
+            );
+            return;
+        };
+        match self.instruments.get(inst.as_str()) {
+            None => self.require(false, format!("norm[{i}].instrument"), "instrument", inst),
+            Some(spec) if !spec.gives.contains(g) => self.problem(
+                "HT-S8",
+                format!("norm[{i}].gives"),
+                format!("instrument `{inst}` does not give `{g}`"),
+            ),
+            Some(_) => {}
+        }
+    }
+
     fn check_instruments(&mut self) {
         for (i, inst) in self.spec.instruments.iter().enumerate() {
+            if let Some(records) = &inst.records {
+                if records.is_empty() {
+                    self.problem(
+                        "HT-S1",
+                        format!("instrument[{i}].records"),
+                        "an instrument is asked about at least one record".into(),
+                    );
+                }
+                if let Some(seat) = inst.arrivals_of() {
+                    let ok = self.seats.contains(seat);
+                    self.require(ok, format!("instrument[{i}].records"), "seat", seat);
+                } else if records.iter().any(|r| r.contains('(')) {
+                    self.problem(
+                        "HT-S5",
+                        format!("instrument[{i}].records"),
+                        "records are names, or a single `arrivals(s)`".into(),
+                    );
+                }
+            }
             if inst.command.is_empty() {
                 self.problem(
                     "HT-S1",
@@ -628,7 +846,11 @@ impl<'a> Checker<'a> {
             }
             for (name, text) in &inst.takes {
                 let at = format!("instrument[{i}].takes.{name}");
-                match Read::parse(text) {
+                let records = inst
+                    .arrivals_of()
+                    .map_or_else(|| inst.fixed_records(), |seat| vec![format!("{seat}@0")]);
+                let record = records.first().map_or(ANY_RECORD, String::as_str);
+                match Read::parse(&text.replace("{record}", record)) {
                     Err(message) => self.problem("HT-S5", at, message),
                     Ok(Read::Tool(..)) => self.problem(
                         "HT-S5",

@@ -1,0 +1,28 @@
+# The economy behind the accountant test, for the finance extension
+# (dcat-ap-plus-finance). Its flows are not here: tools/fin_economy.py writes
+# flows.csv from the world's payments, one flow per payment. Every figure is
+# illustrative.
+
+[catalogue]
+base = "https://example.org/closure/"
+title = "Embodied costs of what the town bought for Saturday's gathering"
+description = "Cost statements of the town and its suppliers, computed from the payments made in a closure test."
+publisher = "https://example.org/closure/agent/town"
+publisher_name = "closure test"
+period = "2026-12"
+
+[inputs]
+agents = "agents.csv"
+activities = "activities.csv"
+flows = "flows.csv"
+dimensions = "dimensions.csv"
+direct_costs = "direct_costs.csv"
+
+[assessment]
+kernel = "origin"
+kernel_reference = "https://example.org/closure/dimension/outlay"
+ledger_depth = 1
+max_relative_width = 0.5
+max_residual = 1e-9
+require_full_coverage = false
+emission_resolution = 1e-6
