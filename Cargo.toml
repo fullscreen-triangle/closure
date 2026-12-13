@@ -10,7 +10,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.85"
 license = "AGPL-3.0-or-later"
@@ -20,9 +20,9 @@ authors = ["Kundai Farai Sachikonye <kundai.sachikonye@tum.de>"]
 
 [workspace.dependencies]
 # --- internal ---------------------------------------------------------
-closure-kernel = { path = "crates/closure-kernel", version = "0.1.0" }
-closure-runtime = { path = "crates/closure-runtime", version = "0.1.0" }
-closure-hinde = { path = "crates/closure-hinde", version = "0.1.0" }
+closure-kernel = { path = "crates/closure-kernel", version = "0.2.0" }
+closure-runtime = { path = "crates/closure-runtime", version = "0.2.0" }
+closure-hinde = { path = "crates/closure-hinde", version = "0.2.0" }
 
 # --- error handling ---------------------------------------------------
 anyhow = "1.0"

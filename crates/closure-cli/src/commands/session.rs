@@ -116,11 +116,15 @@ fn show(ctx: &Context) -> Result<()> {
 }
 
 /// Best-effort browser open. Failure is not an error: the URL was printed.
-fn open_browser(url: &str) -> std::io::Result<()> {
+///
+/// On Windows through the URL protocol handler rather than `cmd /C start`,
+/// which reads the `&` between query parameters as a command separator and
+/// opens a URL cut off after the token.
+pub fn open_browser(url: &str) -> std::io::Result<()> {
     #[cfg(target_os = "windows")]
     let mut cmd = {
-        let mut c = std::process::Command::new("cmd");
-        c.args(["/C", "start", "", url]);
+        let mut c = std::process::Command::new("rundll32.exe");
+        c.args(["url.dll,FileProtocolHandler", url]);
         c
     };
     #[cfg(target_os = "macos")]

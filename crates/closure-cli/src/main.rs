@@ -70,6 +70,12 @@ enum Command {
 
     /// Test agents by projecting a shape onto a closure world: slots, norms, instruments.
     Test(commands::test::Args),
+
+    /// Start a city on this machine and open it in the browser.
+    Up(commands::up::Args),
+
+    /// Install the latest release, after checking its SHA-256.
+    Update(commands::update::Args),
 }
 
 fn main() -> Result<()> {
@@ -89,6 +95,8 @@ fn main() -> Result<()> {
         Command::Doctor => commands::doctor::run(&ctx),
         Command::Where => commands::where_cmd::run(&ctx),
         Command::Test(args) => commands::test::run(&ctx, &args),
+        Command::Up(args) => commands::up::run(&ctx, &args),
+        Command::Update(args) => commands::update::run(&ctx, &args),
     }
 }
 
