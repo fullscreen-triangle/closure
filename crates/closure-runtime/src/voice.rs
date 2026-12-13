@@ -232,7 +232,7 @@ impl Square {
     ///
     /// There is no `choice` parameter and nothing to disambiguate, because
     /// nothing was ever enumerated. The identity of the agent is settled
-    /// afterwards and on demand, by asking [`Identity::ask`] — and only for
+    /// afterwards and on demand, by asking [`Identity::ask`], which answers by closure — and only for
     /// the attributes something actually needs.
     #[must_use]
     pub fn prune(&self, id: VoiceId, city: &ContactGraph, mods: &[Moderator]) -> Option<Agent> {
@@ -499,7 +499,9 @@ mod tests {
         let sq = square_with(&[(0, 0), (0, 1), (0, 2)]);
         let mut ch = sq.character(VoiceId(0), &c, &mods).unwrap();
         assert!(ch.identity.is_empty(), "nothing is true of them yet");
-        ch.identity.ask(&ch.graph, "age-band", &["30-45", "45-60"]);
+        ch.identity
+            .present("age-band", "retired-last-year", "45-60");
+        ch.identity.ask("age-band", &["30-45", "45-60"]);
         assert_eq!(ch.identity.len(), 1, "only what was asked exists");
     }
 

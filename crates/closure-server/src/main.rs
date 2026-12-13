@@ -58,6 +58,15 @@ struct Args {
         default_value = "http://localhost:5173"
     )]
     allowed_origins: String,
+
+    /// Serve the built web client from this folder at `/`, beside the API.
+    ///
+    /// One origin for both, so a local install needs no CORS and no second
+    /// server. Any path that is not a file and not under `/v1` gets the
+    /// client's `index.html`, because the client has one page and reads its
+    /// state from the query string.
+    #[arg(long, env = "CLOSURE_WEB")]
+    web: Option<std::path::PathBuf>,
 }
 
 #[tokio::main]
@@ -84,7 +93,18 @@ async fn main() -> Result<()> {
     let state = state::AppState::with_weather(source);
 
     let cors = build_cors(&args.allowed_origins)?;
-    let app = routes::router(state)
+    let mut app = routes::router(state);
+    if let Some(dir) = &args.web {
+        if !dir.join("index.html").is_file() {
+            anyhow::bail!("--web {} holds no index.html", dir.display());
+        }
+        tracing::info!(dir = %dir.display(), "serving the web client");
+        app = app.fallback_service(
+            tower_http::services::ServeDir::new(dir)
+                .fallback(tower_http::services::ServeFile::new(dir.join("index.html"))),
+        );
+    }
+    let app = app
         .layer(cors)
         .layer(CompressionLayer::new())
         .layer(TraceLayer::new_for_http());

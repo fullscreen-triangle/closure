@@ -49,8 +49,11 @@
 
 use crate::act::{Act, Gaps, classify};
 use crate::forum::{Forum, PostId, Speaker, at};
+use closure_kernel::closure::Region;
 use closure_kernel::graph::{ContactGraph, EdgeWeight, Position};
 use closure_kernel::identity::{Agent, Record};
+use closure_kernel::outcome::{Outcome, Route};
+use closure_kernel::{Consideration, is_closed, reach};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -336,10 +339,85 @@ pub fn amalgamate(caps: &[Cap]) -> Option<ContactGraph> {
 /// it was asked for would be an attribute that could be retrieved. Here there
 /// is nothing to retrieve, because the value does not exist until the
 /// question does.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+///
+/// ## How a question is answered
+///
+/// By closure (Definition 4.4), over the considerations that bear on it and
+/// nothing else. A consideration is *presented* to a character by whoever is
+/// talking to it, which makes it available and invoked; one presented to a
+/// neighbour in the same region is only *heard*, which makes it available.
+/// Asked a question, the character commits to the one answer its invoked
+/// considerations reach when nothing available but uninvoked could change
+/// it. Otherwise it declines, and says by which route:
+///
+/// - **ignorance**: nothing available bears on the question;
+/// - **inertia**: something available but not invoked could still change it;
+/// - **confusion**: what it invoked reaches more than one answer, or an
+///   answer the question does not admit.
+///
+/// The character never reads what a consideration says, and never whether it
+/// is true: a consideration is a name and the answer it resolves to. That is
+/// provenance- and truth-blindness (Theorem 11.5) at the level of one person.
+/// A commitment, once made, is recorded and kept, so the character does not
+/// contradict itself; a later consideration can change nothing already
+/// settled.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Identity {
     /// Attributes settled so far, in the order they were asked for.
     settled: BTreeMap<String, String>,
+    /// The considerations bearing on each question, by question key.
+    questions: BTreeMap<String, Question>,
+}
+
+/// The considerations bearing on one question.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct Question {
+    /// Answers in the order they were first named. An answer's region is its
+    /// place here, so naming an answer gives it a region and nothing else.
+    answers: Vec<String>,
+    available: Vec<Consideration>,
+    invoked: Vec<Consideration>,
+}
+
+/// The one position every question is resolved at: a question is a single
+/// seed whose regions are its answers.
+const SEED: Position = 0;
+
+impl Question {
+    fn region(&mut self, answer: &str) -> Region {
+        let index = match self.answers.iter().position(|a| a == answer) {
+            Some(i) => i,
+            None => {
+                self.answers.push(answer.to_owned());
+                self.answers.len() - 1
+            }
+        };
+        Region::from([Position::try_from(index + 1).unwrap_or(Position::MAX)])
+    }
+
+    fn name(&self, region: &Region) -> Option<&str> {
+        let index = usize::try_from(*region.iter().next()?)
+            .ok()?
+            .checked_sub(1)?;
+        self.answers.get(index).map(String::as_str)
+    }
+
+    fn hear(&mut self, consideration: &str, answer: &str) {
+        if !self.available.iter().any(|c| c.name == consideration) {
+            let region = self.region(answer);
+            self.available
+                .push(Consideration::new(consideration, SEED, region));
+        }
+    }
+}
+
+/// What a character answered.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Answer {
+    /// The answer it committed to; `None` when it declined.
+    pub value: Option<String>,
+    /// How it got there: `committed`, or the route by which it declined.
+    pub route: Route,
 }
 
 impl Identity {
@@ -355,7 +433,7 @@ impl Identity {
         &self.settled
     }
 
-    /// Whether `key` has been asked for yet.
+    /// Whether `key` has been settled yet.
     #[must_use]
     pub fn has(&self, key: &str) -> bool {
         self.settled.contains_key(key)
@@ -367,45 +445,82 @@ impl Identity {
         self.settled.len()
     }
 
-    /// Whether nothing has been asked yet.
+    /// Whether nothing has been settled yet.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.settled.is_empty()
     }
 
-    /// Settle `key`, generating it if this is the first time it was asked.
+    /// Make `consideration` available for `key`, resolving to `answer`.
+    /// Idempotent: a consideration is heard once, with the answer it was
+    /// first heard to resolve to.
+    pub fn hear(&mut self, key: &str, consideration: &str, answer: &str) {
+        self.questions
+            .entry(key.to_owned())
+            .or_default()
+            .hear(consideration, answer);
+    }
+
+    /// Present `consideration` for `key`: make it available and invoke it.
+    pub fn present(&mut self, key: &str, consideration: &str, answer: &str) {
+        let q = self.questions.entry(key.to_owned()).or_default();
+        q.hear(consideration, answer);
+        if !q.invoked.iter().any(|c| c.name == consideration) {
+            if let Some(c) = q.available.iter().find(|c| c.name == consideration) {
+                q.invoked.push(c.clone());
+            }
+        }
+    }
+
+    /// The names of the considerations available for `key`, and which of
+    /// them are invoked.
+    #[must_use]
+    pub fn considerations(&self, key: &str) -> Vec<(String, bool)> {
+        self.questions.get(key).map_or_else(Vec::new, |q| {
+            q.available
+                .iter()
+                .map(|c| (c.name.clone(), q.invoked.iter().any(|i| i.name == c.name)))
+                .collect()
+        })
+    }
+
+    /// Ask `key`, admitting `options` as answers.
     ///
-    /// Deterministic in `(character, key)`: asking twice yields the same
-    /// answer, because the second ask reads what the first settled. The
-    /// generated value is drawn from `options` by a hash of the character's
-    /// invariant, so two different characters may answer differently and the
-    /// same character never contradicts itself.
-    ///
-    /// Note what this is not: it is not a lookup of a stored profile. Before
-    /// the first call there is no value, and no operation could have returned
-    /// one.
-    pub fn ask(&mut self, character: &ContactGraph, key: &str, options: &[&str]) -> Option<String> {
+    /// The answer is decided by closure over the considerations bearing on
+    /// `key` (see the type's documentation) and settled when the character
+    /// commits. Asking again returns what was settled, so the character never
+    /// contradicts itself. Asking with no options has no answer.
+    pub fn ask(&mut self, key: &str, options: &[&str]) -> Option<Answer> {
         if let Some(v) = self.settled.get(key) {
-            return Some(v.clone());
+            return Some(Answer {
+                value: Some(v.clone()),
+                route: Route::Committed,
+            });
         }
         if options.is_empty() {
             return None;
         }
-        let chi = character.separation_cost()?;
-        // A stable index from the character and the question. Different
-        // questions of the same character need not agree.
-        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-        for b in key.as_bytes() {
-            h ^= u64::from(*b);
-            h = h.wrapping_mul(0x0000_0100_0000_01b3);
-        }
-        for b in chi.to_bits().to_be_bytes() {
-            h ^= u64::from(b);
-            h = h.wrapping_mul(0x0000_0100_0000_01b3);
-        }
-        let pick = options[(h % options.len() as u64) as usize].to_owned();
-        self.settled.insert(key.to_owned(), pick.clone());
-        Some(pick)
+        let q = self.questions.entry(key.to_owned()).or_default();
+        let admissible: BTreeSet<Region> = options.iter().map(|o| q.region(o)).collect();
+        let invoked = reach(SEED, q.invoked.iter());
+        let route = if reach(SEED, q.available.iter()).is_empty() {
+            Route::Ignorance
+        } else if !is_closed(SEED, &q.invoked, &q.available) {
+            Route::Inertia
+        } else {
+            match Outcome::from_reach(invoked) {
+                Some(Outcome::Resolved { cell }) if admissible.contains(&cell) => {
+                    let value = q.name(&cell).unwrap_or_default().to_owned();
+                    self.settled.insert(key.to_owned(), value.clone());
+                    return Some(Answer {
+                        value: Some(value),
+                        route: Route::Committed,
+                    });
+                }
+                _ => Route::Confusion,
+            }
+        };
+        Some(Answer { value: None, route })
     }
 }
 
@@ -813,48 +928,68 @@ mod tests {
     }
 
     #[test]
-    fn an_attribute_exists_only_once_it_is_asked_for() {
+    fn an_attribute_exists_only_once_closure_settles_it() {
         let c = city();
         let m = Moderator::new(&c, region(0, 6)).unwrap();
         let heard: BTreeSet<Position> = [1, 2, 3, 4].into_iter().collect();
         let mut ch = Character::amalgamated(&[m.cap(&c, &heard)]).unwrap();
+        let opts = ["Hirschengraben", "Wipkingen"];
 
+        // Nothing bears on it: the character declines from ignorance, and
+        // nothing is invented to fill the gap.
+        let a = ch.identity.ask("grundschule", &opts).unwrap();
+        assert_eq!((a.value, a.route), (None, Route::Ignorance));
         assert!(!ch.identity.has("grundschule"));
-        let first = ch
-            .identity
-            .ask(&ch.graph, "grundschule", &["Hirschengraben", "Wipkingen"])
-            .unwrap();
-        assert!(ch.identity.has("grundschule"));
 
-        // Asking again does not re-roll: the character does not contradict
-        // itself once something is settled.
-        let again = ch
-            .identity
-            .ask(&ch.graph, "grundschule", &["Hirschengraben", "Wipkingen"])
-            .unwrap();
-        assert_eq!(first, again);
+        // One presented consideration closes it.
+        ch.identity
+            .present("grundschule", "walks-to-school", "Wipkingen");
+        let a = ch.identity.ask("grundschule", &opts).unwrap();
+        assert_eq!(a.value.as_deref(), Some("Wipkingen"));
+        assert_eq!(a.route, Route::Committed);
+
+        // Settled is kept: a later consideration changes nothing.
+        ch.identity
+            .present("grundschule", "moved-house", "Hirschengraben");
+        let again = ch.identity.ask("grundschule", &opts).unwrap();
+        assert_eq!(again.value.as_deref(), Some("Wipkingen"));
 
         // And nothing else was invented along the way.
-        assert_eq!(ch.identity.len(), 1, "only what was asked exists");
+        assert_eq!(ch.identity.len(), 1, "only what was settled exists");
         assert!(!ch.identity.has("car"));
-        assert!(!ch.identity.has("music"));
     }
 
     #[test]
-    fn identity_is_a_solution_space_not_a_person() {
-        // The coarse questions can be settled while everything fine remains
-        // unasked, which is the intended resting state.
-        let c = city();
-        let m = Moderator::new(&c, region(0, 8)).unwrap();
-        let heard: BTreeSet<Position> = [1, 2, 3, 4, 5].into_iter().collect();
-        let mut ch = Character::amalgamated(&[m.cap(&c, &heard)]).unwrap();
-        ch.identity.ask(&ch.graph, "age-band", &["30-45", "45-60"]);
-        ch.identity
-            .ask(&ch.graph, "education", &["apprenticeship", "tertiary"]);
-        assert_eq!(ch.identity.len(), 2);
-        assert!(
-            !ch.identity.has("car") && !ch.identity.has("district"),
-            "the rest is generated on demand, or never"
+    fn all_three_routes_of_declining_are_reached() {
+        let mut id = Identity::new();
+        // Heard but not invoked: something available could still change it.
+        id.hear("car", "parking-permit", "one");
+        let a = id.ask("car", &["none", "one"]).unwrap();
+        assert_eq!(a.route, Route::Inertia);
+        // Invoked considerations that disagree.
+        id.present("car", "parking-permit", "one");
+        id.present("car", "sold-it", "none");
+        let a = id.ask("car", &["none", "one"]).unwrap();
+        assert_eq!(a.route, Route::Confusion);
+        // An answer the question does not admit is confusion too.
+        id.present("boat", "harbour-berth", "sailing");
+        let a = id.ask("boat", &["never", "daily"]).unwrap();
+        assert_eq!((a.value, a.route), (None, Route::Confusion));
+        // No options, no answer.
+        assert!(id.ask("music", &[]).is_none());
+        assert!(id.is_empty());
+    }
+
+    #[test]
+    fn a_character_never_reads_what_a_consideration_says() {
+        // Two characters given considerations with different names but the
+        // same resolutions commit alike: only reach decides.
+        let (mut a, mut b) = (Identity::new(), Identity::new());
+        a.present("district", "the council says so", "Enge");
+        b.present("district", "x", "Enge");
+        assert_eq!(
+            a.ask("district", &["Enge", "Altstadt"]).unwrap().value,
+            b.ask("district", &["Enge", "Altstadt"]).unwrap().value
         );
     }
 

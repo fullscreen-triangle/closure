@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, type AgentView, type AskedView, type CharacterView } from '../lib/api'
+import {
+  api,
+  type AgentView,
+  type AskedView,
+  type CharacterView,
+  type PresentedView,
+  type Route,
+} from '../lib/api'
 import { useAsync } from '../lib/hooks'
 import { PositionStrip } from './PositionStrip'
 
@@ -17,6 +24,16 @@ import { PositionStrip } from './PositionStrip'
  */
 
 /** Questions that come ready to hand. The free form is what matters. */
+/** What each route of declining means, said about the person, not the system. */
+const ROUTES: Record<Route, string> = {
+  committed: '',
+  ignorance: 'declines: nothing they know bears on it',
+  inertia:
+    'declines: they heard something that could still change it, but have not weighed it',
+  confusion:
+    'declines: what they weighed points more than one way, or outside the answers given',
+}
+
 const PRESETS: { key: string; options: string[] }[] = [
   { key: 'grundschule', options: ['Kreis 1', 'Kreis 4', 'Kreis 6', 'Wollishofen'] },
   { key: 'district', options: ['Altstadt', 'Aussersihl', 'Oerlikon', 'Enge'] },
@@ -45,6 +62,10 @@ export function VoicePanel({
   const [answers, setAnswers] = useState<AskedView[]>([])
   const [key, setKey] = useState('')
   const [options, setOptions] = useState('')
+  const [presented, runPresent] = useAsync<PresentedView>()
+  const [pKey, setPKey] = useState('')
+  const [pName, setPName] = useState('')
+  const [pAnswer, setPAnswer] = useState('')
 
   useEffect(() => {
     void runCh(() => api.character(token, id))
@@ -67,6 +88,12 @@ export function VoicePanel({
     },
     [runAsk, token, id],
   )
+
+  const present = useCallback(async () => {
+    await runPresent(() =>
+      api.present(token, id, pKey.trim(), pName.trim(), pAnswer.trim()),
+    )
+  }, [runPresent, token, id, pKey, pName, pAnswer])
 
   const freeOptions = options
     .split(',')
@@ -187,10 +214,77 @@ export function VoicePanel({
               </dl>
             )}
             <p className="mt-2 max-w-prose text-xs leading-relaxed text-[var(--muted)]">
-              Nothing is true of this character until something asks. The answer is
-              generated against the options <em>you</em> give, and was not sitting
-              anywhere waiting to be looked up.
+              Nothing is true of this character until something asks, and they answer
+              only by closure: they commit when the considerations they have weighed
+              point to one of the answers <em>you</em> admit and nothing they heard
+              could change it. Otherwise they decline and say why. They never read what
+              a consideration says, and nobody checks whether it is true.
             </p>
+
+            <form
+              className="mt-4 flex flex-wrap items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (pKey.trim() && pName.trim() && pAnswer.trim()) {
+                  void present()
+                }
+              }}
+            >
+              <label className="flex flex-col gap-1 text-xs text-[var(--muted)]">
+                on the question
+                <input
+                  value={pKey}
+                  onChange={(e) => {
+                    setPKey(e.target.value)
+                  }}
+                  placeholder="car"
+                  className="w-32 border border-[var(--rule)] bg-transparent px-2 py-1 font-mono text-sm"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs text-[var(--muted)]">
+                tell them
+                <input
+                  value={pName}
+                  onChange={(e) => {
+                    setPName(e.target.value)
+                  }}
+                  placeholder="the car-share opened on their street"
+                  className="w-72 border border-[var(--rule)] bg-transparent px-2 py-1 font-mono text-sm"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs text-[var(--muted)]">
+                which points to
+                <input
+                  value={pAnswer}
+                  onChange={(e) => {
+                    setPAnswer(e.target.value)
+                  }}
+                  placeholder="shared"
+                  className="w-32 border border-[var(--rule)] bg-transparent px-2 py-1 font-mono text-sm"
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={!pKey.trim() || !pName.trim() || !pAnswer.trim()}
+                className="border border-[var(--ink)] px-3 py-1 text-sm lowercase disabled:opacity-50"
+              >
+                present
+              </button>
+            </form>
+            {presented.kind === 'failed' && (
+              <p className="mt-2 text-sm" role="status">
+                {presented.message}
+              </p>
+            )}
+            {presented.kind === 'ok' && (
+              <p className="mt-2 text-xs text-[var(--muted)]" role="status">
+                They now hold {presented.value.considerations.length} consideration
+                {presented.value.considerations.length === 1 ? '' : 's'} on{' '}
+                <span className="font-mono">{presented.value.key}</span>;{' '}
+                {presented.value.heard_by} other voice
+                {presented.value.heard_by === 1 ? '' : 's'} nearby heard it.
+              </p>
+            )}
 
             <div className="mt-3 flex flex-wrap gap-2">
               {PRESETS.map((p) => (
@@ -259,7 +353,11 @@ export function VoicePanel({
                 {answers.map((a) => (
                   <div key={a.key} className="contents">
                     <dt className="font-mono text-[var(--muted)]">{a.key}</dt>
-                    <dd>{a.value}</dd>
+                    <dd>
+                      {a.value ?? (
+                        <span className="text-[var(--muted)]">{ROUTES[a.route]}</span>
+                      )}
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -268,9 +366,14 @@ export function VoicePanel({
               // Never "1 of N": there is no N, and a fraction would imply a
               // profile that could be completed.
               <p className="mt-2 text-xs text-[var(--muted)]">
-                {answers.length === 1
-                  ? 'one thing is settled about them'
-                  : `${answers.length} things are settled about them`}
+                {(() => {
+                  const n = answers.at(-1)?.settled ?? 0
+                  return n === 0
+                    ? 'nothing is settled about them yet'
+                    : n === 1
+                      ? 'one thing is settled about them'
+                      : `${n} things are settled about them`
+                })()}
                 . There is no list of the rest.
               </p>
             )}

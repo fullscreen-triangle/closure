@@ -1,13 +1,14 @@
 //! Square routes: subgroups, voices, characters, and pruning.
 //!
-//! These five endpoints are one path walked in order, and the order is the
+//! These six endpoints are one path walked in order, and the order is the
 //! design:
 //!
 //! 1. `GET .../subgroups` — the regions of the city.
 //! 2. `GET .../subgroups/{name}/voices` — who is talking there.
 //! 3. `GET .../voices/{id}/character` — reassemble who was speaking.
 //! 4. `POST .../voices/{id}/prune` — make them someone.
-//! 5. `POST .../voices/{id}/ask` — generate an attribute, on demand.
+//! 5. `POST .../voices/{id}/present` — give them a consideration.
+//! 6. `POST .../voices/{id}/ask` — ask a question; they answer by closure.
 //!
 //! Steps 1 and 2 are free: reading a square is watching characters talk to
 //! themselves, and that needs no individual at all. Step 3 begins only once
@@ -36,6 +37,18 @@
 //! a solution space that stays coarse until something needs it finer. An
 //! attribute that existed before it was asked for would be an attribute that
 //! could be retrieved.
+//!
+//! ## How a character answers
+//!
+//! By closure over the considerations bearing on the question, and nothing
+//! else: see [`closure_runtime::Identity`]. A player presents a consideration
+//! to a voice (a name, and the answer it resolves the question to); the
+//! other voices of the regions that voice is audible in hear it, which makes
+//! it available to them without their invoking it. Asked, a character
+//! commits when its invoked considerations reach one admissible answer and
+//! nothing available could change it, and otherwise declines by one of the
+//! three routes: ignorance, inertia or confusion. It never reads what a
+//! consideration says, and nothing here checks whether one is true.
 
 use crate::state::AppState;
 use axum::{
@@ -277,26 +290,31 @@ pub struct Ask {
 #[derive(Debug, Serialize)]
 pub struct AskedView {
     key: String,
-    value: String,
-    /// How many attributes exist for this character after the question. One,
-    /// and otherwise zero.
+    /// The answer committed to, or `null` when the character declined.
+    value: Option<String>,
+    /// `committed`, or the route by which it declined: `ignorance`,
+    /// `inertia` or `confusion`.
+    route: closure_kernel::Route,
+    /// The considerations bearing on the question, and whether each was
+    /// invoked (presented to this voice) or only heard.
+    considerations: Vec<ConsiderationView>,
+    /// How many attributes exist for this character after the question.
     settled: usize,
+}
+
+/// One consideration as a character holds it.
+#[derive(Debug, Serialize)]
+pub struct ConsiderationView {
+    name: String,
+    invoked: bool,
 }
 
 /// `POST /v1/session/{token}/voices/{id}/ask`
 ///
-/// Generates an attribute of the character behind a voice, on demand.
-///
-/// This is the endpoint that makes the absent catalogue real. Before this
-/// call the value does not exist and no operation could have returned it;
-/// after it, it exists because it was asked for. The answer is deterministic
-/// in the character and the question, so the character does not contradict
-/// itself — but determinism here is a property of generation, not evidence
-/// that something was stored and looked up.
-///
-/// Nothing is persisted across calls: the character is reassembled per
-/// request, so this reports what the question settles rather than mutating a
-/// profile. There is no profile to mutate.
+/// Asks the character behind a voice a question, and it answers by closure
+/// over the considerations that bear on it (see the module documentation).
+/// An answer it commits to is settled and kept; a decline settles nothing
+/// and says by which route, so a player can see what is missing.
 pub async fn ask(
     State(st): State<AppState>,
     Path((token, id)): Path<(String, u32)>,
@@ -309,20 +327,20 @@ pub async fn ask(
         ));
     }
     let out = st.with_session_mut(&token, |s| {
-        // The character is rebuilt, as always. Only what the asking settles
-        // is kept, in the session's own map: an answer that did not outlive
-        // the request that settled it would make `settled` a count of a
-        // discarded map, and the client would be told the same "one thing is
-        // settled" after every question.
-        let ch = s
-            .square
+        // Only a voice someone is behind can be asked. The character is
+        // rebuilt to check that, as always; what it holds about questions
+        // lives in the session's map, because an answer must outlive the
+        // request that settled it.
+        s.square
             .character(VoiceId(id), &s.society.graph, &s.moderators)?;
         let opts: Vec<&str> = body.options.iter().map(String::as_str).collect();
         let identity = s.identities.entry(id).or_default();
-        let value = identity.ask(&ch.graph, &body.key, &opts)?;
+        let answer = identity.ask(&body.key, &opts)?;
         Some(AskedView {
             key: body.key.clone(),
-            value,
+            value: answer.value,
+            route: answer.route,
+            considerations: considerations(identity, &body.key),
             settled: identity.len(),
         })
     });
@@ -330,6 +348,91 @@ pub async fn ask(
         Some(Some(v)) => Ok(Json(v)),
         Some(None) => Err(super::bad_request_msg(
             "there is no character behind that voice to ask about",
+        )),
+        None => Err(super::not_found()),
+    }
+}
+
+fn considerations(identity: &closure_runtime::Identity, key: &str) -> Vec<ConsiderationView> {
+    identity
+        .considerations(key)
+        .into_iter()
+        .map(|(name, invoked)| ConsiderationView { name, invoked })
+        .collect()
+}
+
+/// A consideration a player gives a character.
+#[derive(Debug, Deserialize)]
+pub struct Present {
+    /// The question it bears on.
+    key: String,
+    /// Its name. Bookkeeping only: nothing reads it.
+    consideration: String,
+    /// The answer it resolves the question to.
+    answer: String,
+}
+
+/// What presenting did.
+#[derive(Debug, Serialize)]
+pub struct PresentedView {
+    key: String,
+    /// The considerations this voice now holds for the question.
+    considerations: Vec<ConsiderationView>,
+    /// How many other voices heard it: those audible in a region this voice
+    /// is audible in.
+    heard_by: usize,
+}
+
+/// `POST /v1/session/{token}/voices/{id}/present`
+///
+/// Presents a consideration to the character behind a voice: it becomes
+/// available and invoked for that question. Every other voice spoken in a
+/// region this voice spoke in hears it: available, not invoked. That is how
+/// one conversation leaves a neighbour undecided by inertia rather than
+/// ignorant.
+pub async fn present(
+    State(st): State<AppState>,
+    Path((token, id)): Path<(String, u32)>,
+    Json(body): Json<Present>,
+) -> Result<Json<PresentedView>, (StatusCode, Json<super::ApiError>)> {
+    let token = SessionToken::parse(&token).map_err(super::bad_request)?;
+    if [&body.key, &body.consideration, &body.answer]
+        .iter()
+        .any(|t| t.trim().is_empty())
+    {
+        return Err(super::bad_request_msg(
+            "a consideration needs a question, a name and the answer it resolves to",
+        ));
+    }
+    let out = st.with_session_mut(&token, |s| {
+        s.square
+            .character(VoiceId(id), &s.society.graph, &s.moderators)?;
+        let voice = s.square.voice(VoiceId(id))?;
+        let neighbours: std::collections::BTreeSet<u32> = voice
+            .subgroups(&s.square.subgroups)
+            .into_iter()
+            .flat_map(|g| s.square.voices_in(g))
+            .map(|v| v.id.0)
+            .filter(|v| *v != id)
+            .collect();
+        for n in &neighbours {
+            s.identities
+                .entry(*n)
+                .or_default()
+                .hear(&body.key, &body.consideration, &body.answer);
+        }
+        let identity = s.identities.entry(id).or_default();
+        identity.present(&body.key, &body.consideration, &body.answer);
+        Some(PresentedView {
+            key: body.key.clone(),
+            considerations: considerations(identity, &body.key),
+            heard_by: neighbours.len(),
+        })
+    });
+    match out {
+        Some(Some(v)) => Ok(Json(v)),
+        Some(None) => Err(super::bad_request_msg(
+            "there is no character behind that voice to present to",
         )),
         None => Err(super::not_found()),
     }
@@ -555,10 +658,50 @@ mod tests {
         }
     }
 
+    async fn ask_q(
+        app: &axum::Router,
+        token: &str,
+        id: u32,
+        key: &str,
+        opts: &[&str],
+    ) -> serde_json::Value {
+        let (status, asked) = send(
+            app,
+            post(
+                &format!("/v1/session/{token}/voices/{id}/ask"),
+                serde_json::json!({ "key": key, "options": opts }),
+            ),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        asked
+    }
+
+    async fn present_q(
+        app: &axum::Router,
+        token: &str,
+        id: u32,
+        key: &str,
+        name: &str,
+        answer: &str,
+    ) -> serde_json::Value {
+        let (status, presented) = send(
+            app,
+            post(
+                &format!("/v1/session/{token}/voices/{id}/present"),
+                serde_json::json!({ "key": key, "consideration": name, "answer": answer }),
+            ),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        presented
+    }
+
     #[tokio::test]
-    async fn an_attribute_exists_only_once_it_is_asked_for() {
+    async fn an_attribute_exists_only_once_closure_settles_it() {
         let (app, token) = app();
         let id = someone(&app, &token).await;
+        let opts = ["Hirschengraben", "Wipkingen", "Aussersihl"];
 
         // Before: the character carries nothing.
         let (_, ch) = send(
@@ -568,48 +711,51 @@ mod tests {
         .await;
         assert_eq!(ch["identity"].as_object().unwrap().len(), 0);
 
-        // Asking generates it.
-        let body = serde_json::json!({
-            "key": "grundschule",
-            "options": ["Hirschengraben", "Wipkingen", "Aussersihl"],
-        });
-        let (status, asked) = send(
+        // Nothing bears on the question: it declines, from ignorance, and
+        // nothing is generated to fill the gap.
+        let asked = ask_q(&app, &token, id, "grundschule", &opts).await;
+        assert_eq!(asked["route"], "ignorance");
+        assert!(asked["value"].is_null());
+        assert_eq!(asked["settled"], 0);
+
+        // A presented consideration closes it.
+        present_q(
             &app,
-            post(
-                &format!("/v1/session/{token}/voices/{id}/ask"),
-                body.clone(),
-            ),
+            &token,
+            id,
+            "grundschule",
+            "walks to school",
+            "Wipkingen",
         )
         .await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(asked["key"], "grundschule");
-        assert_eq!(asked["settled"], 1, "only what was asked exists");
-        let first = asked["value"].as_str().unwrap().to_owned();
+        let asked = ask_q(&app, &token, id, "grundschule", &opts).await;
+        assert_eq!(asked["route"], "committed");
+        assert_eq!(asked["value"], "Wipkingen");
+        assert_eq!(asked["settled"], 1, "only what was settled exists");
 
-        // Asking again does not contradict the first answer.
-        let (_, again) = send(
-            &app,
-            post(&format!("/v1/session/{token}/voices/{id}/ask"), body),
-        )
-        .await;
-        assert_eq!(again["value"].as_str().unwrap(), first);
-
-        // What was asked survives the request that asked it, and nothing
-        // else came with it. Both halves matter: an identity that emptied
-        // between requests would make `settled` a count of a discarded map,
-        // and one that filled with anything unasked would be a profile.
+        // Settled is kept, and survives the request.
+        present_q(&app, &token, id, "grundschule", "moved", "Aussersihl").await;
+        let again = ask_q(&app, &token, id, "grundschule", &opts).await;
+        assert_eq!(again["value"], "Wipkingen");
         let (_, ch) = send(
             &app,
             get(&format!("/v1/session/{token}/voices/{id}/character")),
         )
         .await;
         let identity = ch["identity"].as_object().unwrap();
-        assert_eq!(
-            identity.len(),
-            1,
-            "the character carries no attribute nobody asked for, and loses none that was"
-        );
-        assert_eq!(identity["grundschule"].as_str().unwrap(), first);
+        assert_eq!(identity.len(), 1);
+        assert_eq!(identity["grundschule"], "Wipkingen");
+    }
+
+    #[tokio::test]
+    async fn conflicting_considerations_leave_a_character_confused() {
+        let (app, token) = app();
+        let id = someone(&app, &token).await;
+        present_q(&app, &token, id, "car", "parking permit", "one").await;
+        present_q(&app, &token, id, "car", "sold it", "none").await;
+        let asked = ask_q(&app, &token, id, "car", &["none", "one"]).await;
+        assert_eq!(asked["route"], "confusion");
+        assert_eq!(asked["considerations"].as_array().unwrap().len(), 2);
     }
 
     #[tokio::test]
@@ -623,20 +769,10 @@ mod tests {
             ("district", ["Altstadt", "Enge"]),
             ("car", ["none", "one"]),
         ] {
-            let (status, asked) = send(
-                &app,
-                post(
-                    &format!("/v1/session/{token}/voices/{id}/ask"),
-                    serde_json::json!({ "key": key, "options": opts }),
-                ),
-            )
-            .await;
-            assert_eq!(status, StatusCode::OK);
+            present_q(&app, &token, id, key, "said so", opts[0]).await;
+            let asked = ask_q(&app, &token, id, key, &opts).await;
             seen.push(asked["settled"].as_u64().unwrap() as usize);
         }
-        // Three questions, three answers. Before the identities map this
-        // read [1, 1, 1]: every ask rebuilt the character, settled into it,
-        // and dropped it.
         assert_eq!(seen, vec![1, 2, 3]);
 
         // `settled` is a count of what exists, never "3 of N". There is no
@@ -648,6 +784,51 @@ mod tests {
         )
         .await;
         assert_eq!(ch["identity"].as_object().unwrap().len(), 3);
+    }
+
+    #[tokio::test]
+    async fn a_neighbour_hears_and_is_left_undecided_by_inertia() {
+        let (app, token) = app();
+        let id = someone(&app, &token).await;
+        let presented = present_q(&app, &token, id, "commute", "tram pass", "tram").await;
+        let heard_by = presented["heard_by"].as_u64().unwrap();
+        if heard_by == 0 {
+            return; // a voice alone in its regions has nobody to overhear it
+        }
+        // Find a neighbour with a character behind it, and ask it.
+        for other in 0..64u32 {
+            if other == id {
+                continue;
+            }
+            let (status, asked) = send(
+                &app,
+                post(
+                    &format!("/v1/session/{token}/voices/{other}/ask"),
+                    serde_json::json!({ "key": "commute", "options": ["tram", "bicycle"] }),
+                ),
+            )
+            .await;
+            if status == StatusCode::OK && asked["considerations"].as_array().unwrap().len() == 1 {
+                assert_eq!(asked["route"], "inertia");
+                assert_eq!(asked["considerations"][0]["invoked"], false);
+                return;
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn presenting_needs_a_question_a_name_and_an_answer() {
+        let (app, token) = app();
+        let id = someone(&app, &token).await;
+        let (status, _) = send(
+            &app,
+            post(
+                &format!("/v1/session/{token}/voices/{id}/present"),
+                serde_json::json!({"key": "car", "consideration": " ", "answer": "one"}),
+            ),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
     }
 
     #[tokio::test]

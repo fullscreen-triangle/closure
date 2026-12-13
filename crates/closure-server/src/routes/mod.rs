@@ -42,6 +42,10 @@ pub fn router(state: AppState) -> Router {
             get(square::character),
         )
         .route("/v1/session/{token}/voices/{id}/prune", post(square::prune))
+        .route(
+            "/v1/session/{token}/voices/{id}/present",
+            post(square::present),
+        )
         .route("/v1/session/{token}/voices/{id}/ask", post(square::ask))
         .with_state(state)
 }

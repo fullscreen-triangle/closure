@@ -155,11 +155,30 @@ export interface AgentView {
   chi: number | null
 }
 
+/** How a character came to its answer: committed, or the route by which it declined. */
+export type Route = 'committed' | 'ignorance' | 'inertia' | 'confusion'
+
+export interface ConsiderationView {
+  name: string
+  /** Presented to this voice (invoked), or only heard from a neighbour. */
+  invoked: boolean
+}
+
 export interface AskedView {
   key: string
-  value: string
+  /** The answer committed to, or null when the character declined. */
+  value: string | null
+  route: Route
+  considerations: ConsiderationView[]
   /** How many attributes exist after the question. Never a completion count. */
   settled: number
+}
+
+export interface PresentedView {
+  key: string
+  considerations: ConsiderationView[]
+  /** How many other voices heard it. */
+  heard_by: number
 }
 
 export interface TickView {
@@ -279,6 +298,18 @@ export const api = {
   prune: (token: string, id: number) =>
     request<AgentView>(`/v1/session/${t(token)}/voices/${id}/prune`, {
       method: 'POST',
+    }),
+
+  present: (
+    token: string,
+    id: number,
+    key: string,
+    consideration: string,
+    answer: string,
+  ) =>
+    request<PresentedView>(`/v1/session/${t(token)}/voices/${id}/present`, {
+      method: 'POST',
+      body: JSON.stringify({ key, consideration, answer }),
     }),
 
   ask: (token: string, id: number, key: string, options: string[]) =>
