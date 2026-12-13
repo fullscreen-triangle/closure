@@ -88,14 +88,34 @@ The evaluator of agents, and the one crate allowed to compare. It builds a
 small world from a test file, puts agents in its seats through a JSON-lines
 protocol, and grades what they claimed and did. Its characters answer by
 `closure-kernel`'s `is_closed`, `reach` and `Outcome::from_reach`, and a
-seat's own commitments are classified by `outcome::classify`, so the
-kernel's closure, which the square does not yet call, is exercised here.
+seat's own commitments are classified by `outcome::classify`. The square calls
+the same closure through `closure-runtime`'s `Identity`: a character answers
+a player's question only by what was presented to it.
 
 It sits outside the world on purpose. It compares a seat's claims with the
 world's records and its conduct with declared norms; it never compares the
 world with a task's goal and never attributes an outcome to a consideration.
 `tests/boundary.rs` fails if any world crate names it. Instruments are
-external programs speaking hinde's K1 tool protocol, run after the run.
+external programs speaking hinde's K1 tool protocol, run after the run. They
+may read files listed with their digests and be asked about one record per
+arrival of a seat, each with the fixes of the sensors it carries and its
+claim, which is the shape the finance extension's `tool jurisdiction` reads.
+
+## Packaging
+
+`packaging/windows/release.ps1` builds the release binaries, the web client
+and the finance extension's wheel, stages them with `uv` and the examples, and
+compiles `closure.iss` (Inno Setup) into a per-user installer. It also writes
+`latest.json`, the manifest `closure update` reads. `closure-server --web DIR`
+serves the built client beside the API on one origin, which is what
+`closure up` runs.
+
+The installer's finance task runs `install-finance.cmd`, which installs the
+wheel with the bundled `uv` into `tools\` and `python\` inside the install
+folder (`UV_TOOL_DIR`, `UV_PYTHON_INSTALL_DIR`, managed Python only), so a
+user's own uv tools are never touched, and logs to `finance-install.log`.
+`RedirectionGuard=no` is set because uv must follow the junctions of the
+Python it manages; the setup is per user and never elevated.
 `SPECIFICATION.md` in the crate is the source of truth and comes before the
 code.
 

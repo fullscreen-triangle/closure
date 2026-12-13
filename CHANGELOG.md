@@ -6,6 +6,45 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
+### Added
+
+- `closure up`: a city on 127.0.0.1, served with its web client by
+  `closure-server --web`, opened in the browser.
+- `closure update`: reads the release manifest on groupbench.com and installs
+  a newer release only if its SHA-256 matches.
+- A Windows installer (`packaging/windows`): per user, with `uv`, the examples
+  and, as an option, the finance extension; it puts its `bin` on PATH.
+- `closure-hinde` 0.2: a clock (`start`, `minutes_per_tick`), coordinates of
+  places (`world.at`), `[[sensor]]`s that record fixes at each arrival, a
+  seat's `claim`; instruments with `files` (listed with their SHA-256) and one
+  record per arrival (`arrivals(s)`); reads `track(s)`, `claim(s)` and
+  `tool(i, g, r)`; the norm kind `instrument` (`equals`, `at_most`,
+  `breach_on`); refusals kept and quoted in the report; an IRI read equals
+  the text of its last segment.
+- `examples/hinde`: the bus route checked stop by stop by the finance
+  extension's `tool jurisdiction`; the accountant's payments assessed by the
+  finance extension (`tools/fin_economy.py`) against an emissions budget;
+  three debates for two models (catalysis, a street rule, defining frost);
+  `model_agent.py` for Ollama and OpenAI-compatible servers.
+
+### Changed
+
+- The square answers by closure. `POST …/voices/{id}/present` gives a
+  character a consideration (heard, not invoked, by the other voices of its
+  regions), and `…/ask` commits only when the invoked considerations reach one
+  admitted answer and nothing heard could change it; otherwise it declines by
+  `ignorance`, `inertia` or `confusion`. It no longer draws an answer from a
+  hash of the question and the character's invariant.
+
+### Fixed
+
+- `closure session new` opens the whole URL on Windows; `cmd /C start` cut it
+  at the `&` before the city.
+
+## [0.1.0]
+
 ### Added
 
 - `closure-hinde`: test agents by projecting a shape onto a closure world.

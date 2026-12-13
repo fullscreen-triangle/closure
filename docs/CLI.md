@@ -45,6 +45,8 @@ That prints something like:
 | `closure test check FILE` | Check a test file; exits 1 if it has problems |
 | `closure test run FILE --agent SEAT=AGENT` | Run a test with agents in its seats and report every slot and norm |
 | `closure test protocol` | Print the agent protocol |
+| `closure up` | Start a city on 127.0.0.1 (the server beside this program, serving the web client) and open it in the browser |
+| `closure update` | Install the latest release after checking its SHA-256; `--check` only says whether there is one |
 
 ### Useful flags
 
@@ -55,6 +57,24 @@ That prints something like:
 | `-v`, `-vv`, `-vvv` | Increase logging |
 | `session new --quiet` | Print only the token |
 | `session new --no-open` | Do not launch a browser |
+
+## `closure up`
+
+Runs `closure-server` from the folder of `closure`, on `127.0.0.1:8080`
+(`--port`), serving the web client from the `web` folder beside it
+(`--web`, `CLOSURE_WEB`), mints a session token for `--city` (default
+`somewhere`) and opens the browser at it. Ctrl+C stops the city. Nothing binds
+an address other than the loopback one.
+
+## `closure update`
+
+Reads the release manifest at
+`https://groupbench.com/download/closure/latest.json` (`--manifest`,
+`CLOSURE_UPDATE_URL`): `{"version", "url", "sha256", "notes"}`. When its
+version is newer than this program's, it downloads the installer, refuses it
+unless its SHA-256 matches, and on Windows runs it silently; the installer
+replaces the program in place. `--check` reads the manifest and changes
+nothing.
 
 ## `closure test`
 

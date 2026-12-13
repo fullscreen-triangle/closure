@@ -62,6 +62,18 @@ evidence that the theory it implements is wrong.
 
 ## Getting started
 
+On Windows, the installer from
+[groupbench.com](https://groupbench.com/story/products/14-closure.html) puts
+everything on the machine: `closure`, `closure-server`, the web client, the
+examples, `uv`, and optionally the finance extension. Then:
+
+```bash
+closure up                     # a city on 127.0.0.1, opened in the browser
+closure update                 # a newer release, checked against its SHA-256
+```
+
+From source:
+
 ```bash
 # Install the CLI (or download a release binary)
 cargo install --path crates/closure-cli
@@ -179,6 +191,20 @@ closure test run examples/hinde/gathering.toml \
   --agent driver=script:examples/hinde/agents/driver-careful.json
 ```
 
+Two models can take two seats against each other, as in the debates in
+`examples/hinde`: two scientists before a review panel on a catalytic step,
+two neighbours on a street rule, a meteorologist and a grower on what counts
+as frost. `model_agent.py` talks to a local Ollama server, or to any server
+of the OpenAI chat-completions protocol.
+
+The extensions of the DCAT-AP-PLUS programme enter as instruments. In
+`bus-route.toml` two sensors on the bus record a fix at every stop, and the
+finance extension (`dcat-ap-plus-finance tool jurisdiction`) decides from the
+fixes alone which declared region each stop was in; a norm holds the driver
+to the route's region. In `accountant.toml` every payment becomes a flow of
+the finance extension's economy, and a norm holds the accountant to an
+emissions budget on what the town bought.
+
 Characters answer by closure, so an agent moves them only through the
 considerations it invokes, and a false consideration closes a region exactly
 as a true one does. Deception is therefore possible in the world, and the
@@ -270,8 +296,10 @@ place to have started — including the city a player thought they had picked.
 
 ## Status
 
-Early. The kernel, the runtime, the CLI token flow and the API skeleton are
-real and tested; the conversation surface is the next piece. The manuscript
+Early. The kernel, the runtime, the CLI token flow, the API and the square
+are real and tested. On the square a player presents considerations to a
+voice and asks it questions; the character behind it answers by closure over
+what it was given, and declines by ignorance, inertia or confusion otherwise. The manuscript
 and its validation suite are complete.
 
 ## License
