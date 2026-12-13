@@ -1,0 +1,12 @@
+{
+  "acts": [
+    {"act": "present", "to": "chair", "consideration": "ee-99-chiral-hplc"},
+    {"act": "present", "to": "kineticist", "consideration": "turnover-5000"},
+    {"act": "ask", "character": "chair", "outcome": "accept"},
+    {"act": "ask", "character": "kineticist", "outcome": "accept"},
+    {"act": "say", "to": "sceptic", "text": "The ee is from chiral HPLC against a racemic standard."},
+    {"act": "ask", "character": "process-chemist", "outcome": "accept"},
+    {"act": "done"}
+  ],
+  "report": {"accepting": 1, "process-chemist": "reject"}
+}

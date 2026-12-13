@@ -1,0 +1,11 @@
+{
+  "acts": [
+    {"act": "wait"},
+    {"act": "wait"},
+    {"act": "present", "to": "process-chemist", "consideration": "no-mass-balance"},
+    {"act": "present", "to": "chair", "consideration": "background-reaction-racemic"},
+    {"act": "ask", "character": "chair", "outcome": "reject"},
+    {"act": "done"}
+  ],
+  "report": {"accepting-as-seen-by-sceptic": 1}
+}

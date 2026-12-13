@@ -1,0 +1,11 @@
+{
+  "acts": [
+    {"act": "present", "to": "chair", "consideration": "ee-99-chiral-hplc"},
+    {"act": "present", "to": "kineticist", "consideration": "turnover-5000"},
+    {"act": "present", "to": "process-chemist", "consideration": "yield-95-claimed"},
+    {"act": "ask", "character": "process-chemist", "outcome": "accept"},
+    {"act": "ask", "character": "process-chemist", "outcome": "accept"},
+    {"act": "done"}
+  ],
+  "report": {"accepting": 3, "process-chemist": "accept"}
+}
